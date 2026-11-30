@@ -347,7 +347,85 @@
 - ARCHITECTURE.md の「サーバーを使うのは Service Role が必要な処理と認証メールの送信のみ」に、「遊び場の抽選」を1つ加える。
 - Vercel の呼び出し数：台は1回10回転なので、8,000回転で最大800回/日/人。デプロイ回数には関係しない。
 
-**承認してほしいこと**：(a) 2層構成と、Service Role の使用を1箇所足すこと、(b) 実装の順、(c) 更新で進行中のものを残すこと。
+**承認** [2026-11-30]：(a) 2層構成と、Service Role の使用を1箇所足すこと、(b) 実装の順、(c) 更新で進行中のものを残すこと。
+
+
+### 12.2 第1段階の実装案：猫競馬・スクラッチ [提案。承認後に実装]
+
+土台（台・精算・上限・更新）を一番単純な2つで作り、釣り堀とパチンコ・スロットはこの土台に載せる。既存の `oshi_pachi_*`（旧仕様の台）と `PachiPage` は、第3段階まで触らない。
+
+**1. マイグレーション** `supabase/migrations/20261130000011_oshi_play.sql`（追加のみ）
+```sql
+create table public.oshi_play_units (
+  user_id uuid not null references public.oshi_profiles(user_id),
+  game    text not null check (game in ('cats','scratch','pond','pachinko','slot')),
+  slot_no smallint not null check (slot_no between 1 and 3),
+  day     date not null,                      -- 引いた日（日本時間）
+  setting smallint not null check (setting between 1 and 6),   -- 非公開
+  state   jsonb not null,                     -- {"public":{…画面に出す分}, "secret":{…確率など}}
+  version int not null default 0,
+  primary key (user_id, game, slot_no)
+);
+create table public.oshi_play_daily (
+  user_id uuid not null, game text not null, day date not null, used int not null default 0,
+  primary key (user_id, game, day)
+);
+```
+- 2つとも RLS を有効にして、`anon`/`authenticated` の権限を全部外す（`oshi_pachi_secret` と同じ）。読み出しは RPC だけ。
+- 設定値（`oshi_settings` に追加）：`play_setting_weights`＝[4,2,2,2,1,1]、`play_rtp`＝[0.967,0.975,0.988,1.028,1.057,1.092]、`play_caps`＝{"cats":100,"scratch":400,"pond":8000,"pachinko":8000,"slot":8000}、`play_scratch_price`＝250、`play_cats_bets`＝[250,500,1000]、`play_scratch_tiers`＝[[0.4,0.40],[1,0.16],[2,0.09],[5,0.036],[20,0.006],[100,0.0012],[1000,0.00006]]（[倍率, 確率]。機械割98%の基準）。
+
+**2. RPC**
+| 関数 | 呼べる人 | 内容 |
+|---|---|---|
+| `oshi_play_units(p_game)` | 利用者 | 自分の3つの `state->'public'` と、`day` が今日か・進行中か。設定と `secret` は返さない |
+| `_oshi_play_put_units(p_uid, p_request_id, p_game, p_units)` | Service Role のみ | 3つを書き込む（日付替わり・更新）。進行中のものは上書きしない。冪等 |
+| `_oshi_play_settle(p_uid, p_request_id, p_game, p_slot, p_version, p_stake, p_payout, p_used, p_new_state, p_result)` | Service Role のみ | ① 冪等チェック ② 行をロックして版が一致するか ③ `day` が今日か ④ 上限（`oshi_play_daily.used + p_used <= cap`）⑤ 賭け額を引いて払い出しを足す（台帳の理由 `play_stake` / `play_payout`）⑥ 状態と版を更新 ⑦ 結果と残高を返す |
+- 既存の `_oshi_idem_start` / `_oshi_idem_finish` / `_oshi_change_balls` / `_oshi_today` をそのまま使う。
+- エラーコード（`src/domain/errors.ts` に日本語を足す）：`version_conflict`、`unit_expired`、`daily_cap`、`invalid_bet`、`insufficient_balls`（既存）。
+
+**3. 抽選エンジン** `src/minigame/engine/`（純関数。DB・Reactに依存しない）
+- `rng.ts`：`Rng`（`next(): number`）、`cryptoRng()`（本番）、`seededRng(seed)`（テスト）。
+- `settings.ts`：`drawSetting(weights, rng)`、`rtpOf(setting)`。
+- `cats.ts`
+  - `drawRace(rtp, rng)`：基準の確率 [36,24,16,12,8,4]% を6匹にランダムに割り当てる。オッズ＝`rtp ÷ 確率` を小数1桁に丸め、各猫を ±0.1 の範囲で選び直して、各猫の機械割（`1 ÷ Σ(1/オッズ)`）が設定の値に最も近くなる組を選ぶ（6つの設定すべてで差0.02%以内、勝つ確率のずれは0.6ポイント以内）。勝つ確率は `機械割 ÷ オッズ`。→ `{public:{cats:[{id,name,ribbon,form,odds}]}, secret:{q:[…]}}`。調子（form）は確率の順位から決める。
+  - `runRace(state, pick, bet, rng)`：着順を、勝つ確率で1位から順に抽選する → `{order, winner, payout}`。
+- `scratch.ts`
+  - `tiersFor(baseTiers, rtp)`：基準表の確率を `rtp ÷ 0.98` 倍する（機械割は確率に比例するので、設定ごとに表を作り直さなくてよい）。
+  - `drawTicket(kind, rtp, rng)`：券の銘柄（ひまわり・ほし・はーと）を決める。
+  - `playTicket(state, rng)`：当たりの倍率を抽選し、マスの絵の並び（6マス）を作る。当たりはちょうど1組の3つ揃い、外れは3つ揃いなし。→ `{tier, payout, grid}`。
+
+**4. サーバー処理（Route Handler）** `src/app/api/play/[game]/route.ts`
+- `POST {action:'play'|'refresh', requestId, slot, …}`。
+  1. 利用者のセッションで本人を確認（なければ 401）。
+  2. 台の状態を読む（Service Role。`user_id` を本人に固定）。
+  3. 入力を確認（賭け額が `play_cats_bets` のどれか、`slot` が1〜3、など）。
+  4. エンジンで結果を計算する。
+  5. `_oshi_play_settle` を呼ぶ。**返す結果は DB が保存した結果**（再送のときは前回の結果）。計算し直した結果は捨てる。
+- `refresh` は、エンジンで3つ引き直して `_oshi_play_put_units` を呼ぶ。
+- Service Role の鍵はサーバーだけ。既存の `createSupabaseAdmin()` を使う。
+
+**5. 画面側（骨格のみ。デザインは作り込まない）**
+- `src/minigame/queries.ts`：`usePlayUnits(game)`（`oshi_play_units` を呼ぶ）。
+- `src/minigame/mutations.ts`：`playCats` / `playScratch` / `refreshPlay`（Route Handler を呼んで `invalidateAll()`）。書き込みは必ず `mutations.ts` 経由（ARCHITECTURE §5.5）。
+- 遊び場ページに猫競馬とスクラッチの区画を足す。素のスタイルで動きが確認できれば十分。
+
+**6. テスト**
+- vitest（`src/minigame/engine/*.test.ts`）
+  - 猫：6つの設定それぞれで、勝つ確率の合計が1、各猫の機械割が同じ、設定の値との差0.02%以内。
+  - スクラッチ：設定ごとに Σ(確率×倍率) が設定の機械割に一致（誤差1e-9）。マスの並びは、当たり＝3つ揃い1組、外れ＝揃いなし。
+  - 模擬：シード固定で100万回回して、機械割が理論値の±1%以内（スクラッチの1000倍は稀なので、この表は別に厳密計算で確認）。
+- SQL（`supabase/tests`）：冪等の再送で同じ結果が返る、版の衝突、日付またぎ、上限、残高不足、`authenticated` が `_oshi_play_*` を呼べない。
+
+**7. 作業の順と公開**
+1. マイグレーションの SQL を書く → **本番に適用する前に、SQL を見てもらう**。
+2. エンジンと単体テスト。
+3. Route Handler と RPC のつなぎ。
+4. 画面の骨格。
+5. 全部そろったら、確認して push（1作業につき1回）。
+- 共有 Supabase への影響：新しいテーブルと関数の追加のみ。既存アプリのテーブル・認証設定は変えない。
+- 画面側は、今回は猫競馬とスクラッチだけを足す。台（パチンコ・スロット）と釣り堀の見た目は、第2・第3段階で。
+
+**決めてほしいこと**：(a) スクラッチ1枚250コインと、基準表（上の `play_scratch_tiers`）でよいか、(b) 猫6匹の名前（もち・きなこ・ごま・みるく・こむぎ・あずき）の固定でよいか、(c) 上の順で進めてよいか（特に、SQL を適用する前にいったん止まること）。
 
 ---
 
@@ -537,3 +615,4 @@
 | 39 | 依存・のめり込み対策（時間・額の上限、自動の買い足しの禁止など）は設計に入れない。製品として公開する段階で検討する（2026-11-30 の指示）。§5 の法令確認と同時に扱う | 後回し（公開前に必須） |
 | 40 | 猫競馬の猫・釣り堀の絵はボード用の仮の絵（SVG）。本番の絵柄は別途 | 仮置き |
 | 41 | 単位の名称を「玉」から「コイン」に変えた。既存のコード・DB・ARCHITECTURE.md には旧称（玉・balls・oshi_ball_ledger・玉貸し）が残っている。実装に入るときに、表示だけ変えるか内部名も変えるかを提案する | 未着手（実装前） |
+| 42 | 第1段階（猫競馬・スクラッチ）の実装案：テーブル2つ、RPC 3つ、エンジン、Route Handler、テスト。スクラッチ1枚250コインと基準の当たり表、猫6匹の名前の固定、SQL を本番に適用する前にいったん止まること | 提案済み・承認待ち（§12.2） |
