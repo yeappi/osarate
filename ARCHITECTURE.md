@@ -26,7 +26,9 @@
 src/
   app/                  # ルーティングと画面。ログイン後の画面はクライアントコンポーネントで静的配信
   components/           # 汎用UI部品（ActionForm, StickerView, BottomNav, Loading）
+    ui/                 # 作り直しの共通部品（AppHeader, Sheet, Confirm, Toast, Notice, Empty, Seg）。docs/REBUILD.md §3
   features/             # 機能ごとのUI部品（profile, book-editor, dex, gift）
+    feedback/           # 浮かぶメモ（?memo=1。操作しながら改善点を端末に残す。サーバーとつながない）
   client/
     supabase.ts         # ブラウザ用 Supabase クライアント
     store.ts            # データキャッシュ（useQuery / invalidateAll）

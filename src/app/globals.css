@@ -7,26 +7,38 @@
    - アプリ全体は <html data-theme>、プロフィールの名刺は要素の data-theme で切り替える（同じ項目）
    ===================================================================== */
 :root,
+[data-theme="shiro"],
 [data-theme="komorebi"] {
+  /* 基本テーマ「白」（デザインボード tokens.css と同じ値。2026-12-02） */
   --t-bg: #ffffff;          /* 地 */
   --t-surface: #ffffff;     /* 面（カード） */
-  --t-paper: #fffdf8;       /* 台紙 */
-  --t-ink: #23201c;         /* 文字 */
-  --t-sub: #7a7268;         /* 補助の文字（4.5:1 を満たす） */
-  --t-line: #e9e2d6;        /* 線 */
-  --t-muted: #f5f2ed;       /* 控えめな面（白地の上で区切る） */
-  --t-accent: #e2566b;      /* 差し色 */
-  --t-accent-ink: #b23e52;  /* 差し色系の強調文字 */
-  --t-accent-soft: #fde9ec; /* 差し色の淡い面 */
-  --t-gold: #f4c95d;
-  --t-gold-soft: #fff8e6;
-  --t-mint: #3f7a63;
-  --t-mint-soft: #eef5f1;
-  --t-dot: #e8dfd0;         /* 台紙のドット */
-  --t-shadow: 0 10px 30px rgba(60, 40, 20, 0.08);
-  --t-shadow-lift: 0 4px 14px rgba(60, 40, 20, 0.12);
-  --t-radius-card: 28px;
-  --t-radius-tile: 16px;
+  --t-paper: #ffffff;       /* 台紙 */
+  --t-fill: #f3f3f5;        /* 薄いグレーの面（副ボタン・入力欄・チップ） */
+  --t-tile: #f6f6f7;        /* シールのマス */
+  --t-ink: #1b1b1d;         /* 文字 */
+  --t-sub: #56565c;         /* 補助の文字 */
+  --t-ink-3: #97979d;       /* さらに控えめな文字（注記） */
+  --t-line: rgba(0, 0, 0, 0.07); /* 線（できるだけ面で区切る） */
+  --t-muted: #f3f3f5;       /* 控えめな面 */
+  --t-primary: #1b1b1d;     /* 主ボタン＝墨の面 */
+  --t-on-primary: #ffffff;
+  --t-accent: #e5484d;      /* 差し色はひとつ：知らせの点だけ */
+  --t-accent-ink: #b0443a;  /* エラーの文字 */
+  --t-accent-soft: #fbefed; /* エラーの淡い面 */
+  --t-gold: #e9b949;
+  --t-gold-soft: #fbf3dc;
+  --t-mint: #4a6a3f;        /* できた・成功の文字 */
+  --t-mint-soft: #eef3ea;
+  --t-dot: #ececee;         /* 台紙のドット */
+  --t-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+  --t-shadow-lift: 0 4px 14px rgba(0, 0, 0, 0.12);
+  --t-sticker-shadow: drop-shadow(0 1px 1px rgba(43, 39, 34, 0.18)) drop-shadow(0 6px 10px rgba(43, 39, 34, 0.12));
+  --t-radius-s: 6px;
+  --t-radius-m: 10px;
+  --t-radius-l: 14px;
+  --t-radius-card: 14px;
+  --t-radius-tile: 10px;
+  --t-gutter: 20px;
 }
 
 @theme inline {
@@ -37,6 +49,11 @@
   --color-sub: var(--t-sub);
   --color-line: var(--t-line);
   --color-muted: var(--t-muted);
+  --color-fill: var(--t-fill);
+  --color-tile: var(--t-tile);
+  --color-ink-3: var(--t-ink-3);
+  --color-primary: var(--t-primary);
+  --color-on-primary: var(--t-on-primary);
   --color-accent: var(--t-accent);
   --color-accent-ink: var(--t-accent-ink);
   --color-accent-soft: var(--t-accent-soft);
@@ -46,11 +63,15 @@
   --color-mint-soft: var(--t-mint-soft);
   --radius-card: var(--t-radius-card);
   --radius-tile: var(--t-radius-tile);
+  --radius-s: var(--t-radius-s);
+  --radius-m: var(--t-radius-m);
+  --radius-l: var(--t-radius-l);
   --shadow-soft: var(--t-shadow);
   --shadow-lift: var(--t-shadow-lift);
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-round: var(--font-round-face), var(--font-body), sans-serif;
   --font-num: var(--font-num-face), var(--font-body), sans-serif;
+  --font-figure: var(--font-figure-face), "Hiragino Mincho ProN", "Yu Mincho", serif;
 }
 
 @layer base {
@@ -70,6 +91,22 @@ body {
   }
   .btn-primary {
     @apply inline-flex min-h-10 items-center justify-center gap-1 rounded-full bg-ink px-5 text-sm font-bold text-surface transition active:scale-[0.97] disabled:opacity-50;
+  }
+  /* 白テーマの基本ボタン（作り直しの画面はこちらを使う） */
+  .btn-big {
+    @apply flex h-[52px] w-full items-center justify-center gap-2 rounded-l bg-primary text-[15px] font-semibold tracking-wider text-on-primary transition active:scale-[0.98] disabled:opacity-40;
+  }
+  .btn-sub {
+    @apply flex h-[46px] items-center justify-center gap-1 rounded-m bg-fill px-4 text-sm font-semibold text-ink transition active:scale-[0.98] disabled:opacity-40;
+  }
+  .btn-pill {
+    @apply inline-flex h-8 items-center justify-center rounded-full bg-fill px-3.5 text-xs font-semibold text-ink transition active:scale-[0.97] disabled:opacity-40;
+  }
+  .figure {
+    @apply font-figure font-semibold tracking-wide;
+  }
+  .fnote {
+    @apply text-[11px] leading-relaxed text-ink-3;
   }
   .btn-accent {
     @apply inline-flex min-h-9 items-center justify-center rounded-xl bg-accent-soft px-4 text-sm font-bold text-accent-ink transition active:scale-[0.97] disabled:opacity-50;
