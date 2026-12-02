@@ -20,11 +20,12 @@ export function GiftsScreen() {
   const sealed = useStickers(uid, "sealed");
   const storage = useStorage(uid);
   const [tab, setTab] = useState<"in" | "out">("in");
-  const unseen = useRef<Set<string> | null>(null);
+  const unseen = useRef<Set<number> | null>(null);
   useEffect(() => {
     if (!rows.data || !uid || unseen.current) return;
-    unseen.current = new Set(rows.data.filter((r) => r.to_user === uid && !r.seen_at).map((r) => r.id));
-    if (unseen.current.size > 0) void markGiftsSeen();
+    const ids = new Set(rows.data.filter((r) => r.to_user === uid && !r.seen_at).map((r) => r.id));
+    unseen.current = ids;
+    if (ids.size > 0) void markGiftsSeen();
   }, [rows.data, uid]);
 
   const all = rows.data ?? [];
