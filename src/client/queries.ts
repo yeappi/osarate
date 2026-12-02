@@ -324,4 +324,11 @@ export const useReports = (enabled: boolean) =>
 
 /** 本物のメールを登録ずみか（ID登録の人は、景品交換のクエストのために登録する） */
 export const useMailStatus = (enabled: boolean) =>
-  useQuery(enabled ? "mailstatus" : null, async () => must(await sb().rpc("oshi_my_mail_status")) as { has_email: boolean });
+  useQuery(enabled ? "mailstatus" : null, async () => must(await sb().rpc("oshi_my_mail_status")) as MailStatus);
+export type MailStatus = {
+  has_email: boolean;
+  /** 確認メールを送って、まだボタンが押されていないアドレス */
+  pending_email: string | null;
+  /** メールの確認待ちで取っておいている景品（コインは引いてある） */
+  hold: { listing_id: number; price: number; name: string; created_at: string } | null;
+};

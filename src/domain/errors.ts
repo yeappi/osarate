@@ -24,6 +24,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   daily_cap: "今日の分は遊びきりました。明日また遊べます",
   invalid_bet: "賭け方をたしかめてください",
   purchase_limit: "これ以上は手に入りません（1人あたりの上限）",
+  email_required: "景品と交換するには、メールの登録が要ります",
+  hold_exists: "取っておいている景品があります。先にそちらを終えてください",
   invalid_qty: "枚数が正しくありません",
   invalid_amount: "数量が正しくありません",
   book_not_giftable: "シール帳はギフトにできません",

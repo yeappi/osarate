@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
 import { StickerView } from "@/components/StickerView";
-import { Empty, Seg, Sheet } from "@/components/ui";
+import { Confirm, Empty, Seg, Sheet, useToast } from "@/components/ui";
+import { linkEmail } from "@/client/mutations";
 import { useListings, useMailStatus, useMe } from "@/client/queries";
 import { formatNum } from "@/domain/format";
 import { CatsPanel, ScratchPanel } from "./GamesPanels";
 import { PondPanel } from "./PondPanel";
-import { cashout, exchange, firstCoins, lend, spin } from "./mutations";
+import { cancelHold, cashout, exchange, finishHold, firstCoins, holdExchange, lend, spin } from "./mutations";
 import { useMachineBoard, useSpinConfig } from "./queries";
 
 /**
@@ -25,10 +27,32 @@ export function PachiPage() {
   const prizes = useListings("prize");
   const balls = me.data?.wallet?.balls ?? 0;
   const points = me.data?.wallet?.points ?? 0;
-  const [tab, setTab] = useState<"play" | "prize">("play");
+  const params = useSearchParams();
+  const [tab, setTab] = useState<"play" | "prize">(params.get("tab") === "prize" ? "prize" : "play");
   const [sheet, setSheet] = useState<"lend" | "cashout" | null>(null);
   const [game, setGame] = useState<"cats" | "scratch" | "pond" | null>(null);
   const mail = useMailStatus(!!me.data?.profile);
+  const toast = useToast();
+  // メールがまだの人が「交換」を押した景品（Y03m のシート）
+  const [mailFor, setMailFor] = useState<{ id: number; name: string; price: number } | null>(null);
+  const [cancelAsk, setCancelAsk] = useState(false);
+  const hold = mail.data?.hold ?? null;
+  // メールの確認が済んでいたら、取っておいた景品の交換を終える（確認メールのリンクから戻ってきたとき）
+  const finishing = useRef(false);
+  const finish = async (manual: boolean) => {
+    if (finishing.current) return;
+    finishing.current = true;
+    const r = await finishHold();
+    finishing.current = false;
+    if (!r) return toast("通信できませんでした。もう一度押してください");
+    if (r.status === "done") toast(`メールの登録と、${hold?.name ?? "景品"}の交換が終わりました`);
+    else if (r.status === "refunded") toast(`交換できなかったので、${formatNum(r.price ?? 0)}コインを戻しました`);
+    else if (r.status === "waiting" && manual) toast("まだ確認されていません。メールのボタンを押してください");
+  };
+  useEffect(() => {
+    if (mail.data?.has_email && mail.data.hold) void finish(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mail.data?.has_email, mail.data?.hold?.listing_id]);
   const [first, setFirst] = useState<number | null>(null);
   useEffect(() => {
     void firstCoins(false).then((r) => r?.available && setFirst(r.amount ?? 1000));
@@ -122,12 +146,31 @@ export function PachiPage() {
         </>
       )}
 
-      {tab === "prize" && mail.data && !mail.data.has_email && (
+      {tab === "prize" && hold && (
+        <div className="mb-3 rounded-l bg-tile px-4 py-3.5">
+          <span className="text-[11px] text-ink-3">メールの確認待ち</span>
+          <b className="block text-[15px]">
+            {hold.name}（{formatNum(hold.price)}コイン）を取っておいています
+          </b>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-sub">
+            {mail.data?.pending_email ? `${mail.data.pending_email} に送った` : "送った"}確認メールのボタンを押すと、交換が終わります。
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn-pill" onClick={() => void finish(true)}>
+              押したので交換を終える
+            </button>
+            <button type="button" className="btn-pill bg-surface" onClick={() => setMailFor({ id: hold.listing_id, name: hold.name, price: 0 })}>
+              メールをもう一度送る
+            </button>
+            <button type="button" className="text-xs text-sub underline underline-offset-4" onClick={() => setCancelAsk(true)}>
+              やめてコインを戻す
+            </button>
+          </div>
+        </div>
+      )}
+      {tab === "prize" && mail.data && !mail.data.has_email && !hold && (
         <p className="mb-3 rounded-l bg-fill px-3.5 py-3 text-[12.5px] leading-relaxed text-sub">
-          勝った分を守るため、メールを登録してください。クエスト「遊び場で景品と交換する」（+700pt）にも要ります。
-          <Link href="/me/edit?tab=account" className="mt-1.5 block font-semibold text-ink underline underline-offset-4">
-            メールを登録する
-          </Link>
+          景品と交換するときに、メールを登録します（勝った分を守るため）。クエスト「遊び場で景品と交換する」（+700pt）もそこで達成です。
         </p>
       )}
       {tab === "prize" &&
@@ -150,16 +193,69 @@ export function PachiPage() {
                   <b className="block truncate text-sm font-semibold">{p.sticker_type?.name ?? p.book_type?.name}</b>
                   <span className="text-xs text-ink-3">{formatNum(p.price)}コイン{p.per_user_limit ? `・1人${p.per_user_limit}回` : ""}</span>
                 </div>
-                <ActionForm action={exchange} className="flex flex-col items-end gap-1">
-                  <input type="hidden" name="listingId" value={p.id} />
-                  <button type="submit" className="btn-pill" disabled={balls < p.price}>
-                    {balls < p.price ? "足りない" : "交換"}
+                {mail.data && !mail.data.has_email ? (
+                  <button
+                    type="button"
+                    className="btn-pill"
+                    disabled={balls < p.price || !!hold}
+                    onClick={() => setMailFor({ id: p.id, name: p.sticker_type?.name ?? p.book_type?.name ?? "景品", price: p.price })}
+                  >
+                    {balls < p.price ? "足りない" : hold ? "取り置き中" : "交換"}
                   </button>
-                </ActionForm>
+                ) : (
+                  <ActionForm action={exchange} className="flex flex-col items-end gap-1">
+                    <input type="hidden" name="listingId" value={p.id} />
+                    <button type="submit" className="btn-pill" disabled={balls < p.price}>
+                      {balls < p.price ? "足りない" : "交換"}
+                    </button>
+                  </ActionForm>
+                )}
               </li>
             ))}
           </ul>
         ))}
+
+      {/* 画面案 Y03m：交換の前にメールを登録する。price=0 は「もう一度送る」 */}
+      <Sheet open={!!mailFor} onClose={() => setMailFor(null)} title="交換の前に">
+        {mailFor && (
+          <>
+            <b className="figure block text-lg leading-snug">
+              勝った分を守るため、
+              <br />
+              メールを登録してください
+            </b>
+            <p className="mt-2 text-[13px] leading-relaxed text-sub">
+              {mailFor.price > 0 ? `${mailFor.name}（${formatNum(mailFor.price)}コイン）と交換します。` : ""}確認メールのボタンを押すと、交換が終わります。
+            </p>
+            <ActionForm
+              action={mailFor.price > 0 ? holdExchange : linkEmail}
+              className="mt-4 flex flex-col gap-3"
+              onDone={(r) => r?.ok && (setMailFor(null), toast("確認メールを送りました"))}
+            >
+              <input type="hidden" name="listingId" value={mailFor.id} />
+              <input name="email" type="email" required autoComplete="email" placeholder="メールアドレス" className="h-12 rounded-m bg-fill px-3.5 text-[15px] outline-none" />
+              <button type="submit" className="btn-big">
+                確認メールを送る
+              </button>
+            </ActionForm>
+            <p className="fnote mt-2">コインは確認が終わるまで取っておきます。メールは、パスワードの再設定にも使えます。</p>
+            <button type="button" className="btn-sub mt-2" onClick={() => setMailFor(null)}>
+              あとで
+            </button>
+          </>
+        )}
+      </Sheet>
+      <Confirm
+        open={cancelAsk}
+        title="取り置きをやめますか"
+        body={hold ? `${formatNum(hold.price)}コインを戻します。景品はまた交換できます。` : undefined}
+        okLabel="やめて戻す"
+        onCancel={() => setCancelAsk(false)}
+        onOk={async () => {
+          setCancelAsk(false);
+          toast((await cancelHold()) ? "取り置きをやめて、コインを戻しました" : "やめられませんでした。もう一度押してください");
+        }}
+      />
 
       <Sheet open={sheet === "lend"} onClose={() => setSheet(null)} title="コインを借りる">
         <ActionForm action={lend} className="flex flex-col gap-3">

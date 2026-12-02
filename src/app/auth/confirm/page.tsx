@@ -46,7 +46,7 @@ export default function ConfirmPage() {
         setError(r?.message ?? "リンクを確認できませんでした");
         return;
       }
-      router.replace(type === "recovery" ? "/reset/update" : "/me");
+      router.replace(type === "recovery" ? "/reset/update" : type === "email_change" ? "/play?tab=prize" : "/me");
     });
   }, [router]);
 

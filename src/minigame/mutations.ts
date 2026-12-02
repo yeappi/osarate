@@ -1,6 +1,7 @@
 "use client";
 
 // 遊び場（パチ屋）。本体とは「コイン（DBの列名は balls）」と「ポイント増減」だけでつながる
+import { linkEmail } from "@/client/mutations";
 import { invalidateAll } from "@/client/store";
 import { sb } from "@/client/supabase";
 import type { ActionState } from "@/domain/action";
@@ -33,6 +34,33 @@ export const spin = (fd: FormData) =>
 
 export const exchange = (fd: FormData) =>
   call("oshi_pachi_exchange", { p_request_id: s(fd, "requestId"), p_listing_id: n(fd, "listingId") }, () => "景品と交換しました（バッグに入りました）");
+
+/**
+ * メールがまだの人の交換（画面案 Y03m）。確認メールを送ってから、景品を取っておく（コインはここで引く）。
+ * メールのボタンが押されたら finishHold で交換を終える
+ */
+export async function holdExchange(fd: FormData): Promise<ActionState> {
+  const mail = await linkEmail(fd);
+  if (!mail?.ok) return mail;
+  const { error } = await sb().rpc("oshi_pachi_hold_exchange", { p_request_id: s(fd, "requestId"), p_listing_id: n(fd, "listingId") });
+  invalidateAll();
+  if (error) return { ok: false, message: `確認メールは送りました。ただ、景品を取っておけませんでした（${toUserMessage(error.message)}）` };
+  return { ok: true, message: mail.message };
+}
+
+/** 取り置きを終える。status: done（交換できた）／waiting（まだ確認されていない）／refunded（交換できずコインを戻した）／none */
+export async function finishHold(): Promise<{ status: string; reason?: string; price?: number } | null> {
+  const { data, error } = await sb().rpc("oshi_pachi_finish_hold");
+  if (error) return null;
+  invalidateAll();
+  return data as { status: string; reason?: string; price?: number };
+}
+
+export async function cancelHold(): Promise<boolean> {
+  const { error } = await sb().rpc("oshi_pachi_cancel_hold");
+  invalidateAll();
+  return !error;
+}
 
 /** はじめての1,000コイン。claim=false で受け取れるかだけを見る */
 export async function firstCoins(claim: boolean): Promise<{ available: boolean; granted: number; amount?: number } | null> {
