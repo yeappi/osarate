@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/ui";
 import { formatNum } from "@/domain/format";
 import { DEPTHS, FISH, SCHOOL_NAMES, SPOTS, schoolSpots, type PondPublic } from "./engine/pond";
-import { useUnits } from "./GamesPanels";
+import { Preparing, useUnits } from "./GamesPanels";
 import { play } from "./mutations";
 import { usePondDex } from "./queries";
 
@@ -41,7 +41,7 @@ export function PondPanel({ coins }: { coins: number }) {
 
   if (q.error) return <Notice>釣り堀は準備中です。</Notice>;
   const unit = q.data?.units.find((u) => u.slot === slot);
-  if (!q.data || !unit) return <p className="py-8 text-center text-sm text-sub">池を用意しています…</p>;
+  if (!q.data || !unit) return <Preparing label="池を用意しています…" failed={q.failed} retry={q.retry} />;
   const p = unit.public;
   const schools = schoolSpots(now, p.t0);
   const left = (q.data.cap ?? 0) - q.data.used;

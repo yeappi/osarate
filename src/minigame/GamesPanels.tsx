@@ -11,15 +11,31 @@ import { usePlayUnits, type CatsPublic, type ScratchPublic } from "./queries";
 export function useUnits<P>(game: "cats" | "scratch" | "pond") {
   const q = usePlayUnits<P>(game);
   const [tried, setTried] = useState<string | null>(null);
-  // まだない・日付が変わった → 引き直す（同じ日に何度も失敗し続けないよう、1日1回まで）
+  const [failed, setFailed] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+  // まだない・日付が変わった → 引き直す（同じ日に何度も失敗し続けないよう、自動は1日1回まで。あとは「もう一度」）
   useEffect(() => {
-    if (!q.data || tried === q.data.today) return;
+    if (!q.data || tried === `${q.data.today}:${nonce}`) return;
     if (q.data.units.length < 3 || q.data.units.some((u) => !u.fresh)) {
-      setTried(q.data.today);
-      void play(game, { action: "refresh" });
+      setTried(`${q.data.today}:${nonce}`);
+      setFailed(null);
+      void play(game, { action: "refresh" }).then((r) => !r.ok && setFailed(r.message ?? "用意できませんでした"));
     }
-  }, [q.data, game, tried]);
-  return q;
+  }, [q.data, game, tried, nonce]);
+  return { ...q, failed, retry: () => setNonce((n) => n + 1) };
+}
+
+/** 台を用意しているあいだ。失敗したら理由と「もう一度」を出す */
+export function Preparing({ label, failed, retry }: { label: string; failed: string | null; retry: () => void }) {
+  if (!failed) return <p className="py-8 text-center text-sm text-sub">{label}</p>;
+  return (
+    <div className="py-4">
+      <Notice>{failed}</Notice>
+      <button type="button" className="btn-sub mt-3" onClick={retry}>
+        もう一度
+      </button>
+    </div>
+  );
 }
 
 function Tabs({ n, value, onChange, label }: { n: number; value: number; onChange: (v: number) => void; label: (i: number) => string }) {
@@ -45,7 +61,7 @@ export function CatsPanel({ coins }: { coins: number }) {
 
   if (q.error) return <Notice>猫競馬は準備中です。</Notice>;
   const unit = q.data?.units.find((u) => u.slot === slot);
-  if (!q.data || !unit) return <p className="py-8 text-center text-sm text-sub">出走表を用意しています…</p>;
+  if (!q.data || !unit) return <Preparing label="出走表を用意しています…" failed={q.failed} retry={q.retry} />;
   const cats = unit.public.cats;
   const left = (q.data.cap ?? 0) - q.data.used;
 
@@ -140,7 +156,7 @@ export function ScratchPanel({ coins }: { coins: number }) {
 
   if (q.error) return <Notice>スクラッチは準備中です。</Notice>;
   const unit = q.data?.units.find((u) => u.slot === slot);
-  if (!q.data || !unit) return <p className="py-8 text-center text-sm text-sub">券を用意しています…</p>;
+  if (!q.data || !unit) return <Preparing label="券を用意しています…" failed={q.failed} retry={q.retry} />;
   const price = unit.public.price;
   const left = (q.data.cap ?? 0) - q.data.used;
 
