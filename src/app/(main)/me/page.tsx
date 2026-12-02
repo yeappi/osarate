@@ -1,14 +1,11 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
 import { useMe } from "@/client/queries";
-import { ProfileView } from "@/features/profile/ProfileView";
+import { ProfileScreen } from "@/screens/profile/ProfileScreen";
+import { Loading } from "@/ui";
 
 export default function MePage() {
   const me = useMe();
   if (!me.data?.profile) return <Loading error={me.error} />;
-  return (
-    // 名刺の1画面目にはクエストなどを並べない（クエストはシールタブ）
-    <ProfileView profile={me.data.profile} />
-  );
+  return <ProfileScreen profile={me.data.profile} />;
 }

@@ -43,7 +43,7 @@ export const RANKING = [
 
 export const UNITS = {
   pond: { today: "2026-12-02", used: 0, cap: 8000, units: ["はるの池", "なつの池", "あきの池"].map((name, i) => ({ slot: i + 1, fresh: true, version: 0, public: { name, bait: 0, busy: false, t0: 0, wary: [], pending: null } })) },
-  cats: { today: "2026-12-02", used: 0, cap: 100, units: [1, 2, 3].map((s) => ({ slot: s, fresh: true, version: 0, public: { cats: [] } })) },
+  cats: { today: "2026-12-02", used: 0, cap: 100, units: [1, 2, 3].map((s) => ({ slot: s, fresh: true, version: 0, public: { cats: ["ミケ", "クロ", "トラ", "シロ", "ハチ", "サバ"].map((name, i) => ({ name, odds: 1.8 + i * 1.3, mood: ["ごきげん", "ふつう", "ねむそう"][i % 3] })) } })) },
   scratch: { today: "2026-12-02", used: 0, cap: 400, units: ["ひまわり", "ほし", "はーと"].map((kind, i) => ({ slot: i + 1, fresh: true, version: 0, public: { kind, price: 100 } })) },
 };
 export const MACHINES = [1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `${id}番台`, spins: 0, hits: 0, big_hits: 0, max_payout: 0 }));
@@ -80,3 +80,9 @@ export const DEX = [
   ["アンティークの香水瓶", "/stickers/legend_perfume.webp", true, false, 0], ["タロット・月", "/stickers/dream_dd_tarot.png", true, false, 0], ["サーフクラブ", "/stickers/fresh_fr_surf.png", true, false, 0],
   ["モータークラブ", "/stickers/dark_dk_emblem.png", true, false, 0], ["夜の月", "/stickers/dark_dk_moon.png", false, true, 1800], ["地下の半券", "/stickers/dark_dk_ticket.png", true, false, 0],
 ].map(([name, image_path, owned, dex_purchasable, price], i) => ({ type_id: i, name, image_path, owned, dex_purchasable, price, width: 120, height: 120, rarity: "rare", charm: 10, series: null, category: "theme" }));
+
+export const PACKS = [
+  { ...SEALED[0], id: "p0", type_id: 0, type: { ...SEALED[0].type, name: "印のパック" } },
+  { ...SEALED[1], id: "p1", type_id: 1, type: { ...SEALED[1].type, name: "夜のパック" } },
+  { ...SEALED[2], id: "p2", type_id: 2, type: { ...SEALED[2].type, name: "桜のパック" } },
+];

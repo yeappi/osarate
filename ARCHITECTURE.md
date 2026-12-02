@@ -24,11 +24,11 @@
 
 ```
 src/
-  app/                  # ルーティングと画面。ログイン後の画面はクライアントコンポーネントで静的配信
-  components/           # 汎用UI部品（ActionForm, StickerView, BottomNav, Loading）
-    ui/                 # 作り直しの共通部品（AppHeader, Sheet, Confirm, Toast, Notice, Empty, Seg）。docs/REBUILD.md §3
-  features/             # 機能ごとのUI部品（profile, book-editor, dex, gift）
-    feedback/           # 浮かぶメモ（?memo=1。操作しながら改善点を端末に残す。サーバーとつながない）
+  app/                  # ルーティングだけ。page.tsx は screens の画面を1つ返す（薄く保つ）
+  ui/                   # 見た目の部品（Button, Tabs, Tile, Row, Sheet, Confirm, Field …）。色・角丸・影はここと globals.css だけ。docs/UI.md
+  shell/                # 画面の枠（Screen：ヘッダー＋余白、BottomNav、ログインボーナス）
+  screens/              # 画面（デザインボードの画面案1つ〜数枚ぶん）。データ取得と操作を ui の部品で組む
+  features/feedback/    # 浮かぶメモ（?memo=1。操作しながら改善点を端末に残す。サーバーとつながない）
   client/
     supabase.ts         # ブラウザ用 Supabase クライアント
     store.ts            # データキャッシュ（useQuery / invalidateAll）
@@ -39,7 +39,7 @@ src/
     supabase/           # サーバー用クライアント（Cookie / Service Role / メールリンク用）
     action.ts           # Server Action 用の小道具
   domain/               # 純粋関数・型（表示用計算、エラーコード、ActionState）
-  minigame/             # パチ屋：UI・取得・操作を自己完結
+  minigame/             # 遊び場：抽選エンジン（engine/）・取得・操作。画面は screens/play
   config/               # 定数（調整する数値は DB の oshi_settings）
 supabase/
   migrations/           # 全DB変更（テーブル・RLS・関数・初期データ）
@@ -51,7 +51,7 @@ scripts/
 ### 依存の向き
 
 ```
-app / features / minigame(UI)
+app → screens → ui / shell
         ↓
 client/queries , client/mutations   ← ブラウザから直接 Supabase へ
         ↓
@@ -65,7 +65,7 @@ Supabase：読み取りは RLS、書き込みは DB関数（RPC） ← 重要ロ
 
 ## 4. DB（すべて `public` スキーマ、接頭辞 `oshi_`）
 
-既存アプリと同じ「接頭辞方式」に揃える。独自スキーマにすると Data API の公開スキーマ設定（プロジェクト全体の設定）を変える必要があるため避ける。ストレージは専用バケット `oshi-stickers`（公開読み取り・2MB・画像のみ。書き込みは運営画面から Service Role で行い、storage.objects にポリシーは追加しない）。公式シールの画像はアプリ同梱（`public/stickers`）で、`image_path` が `/` で始まるものは `StickerView` がそのまま URL として使う。
+既存アプリと同じ「接頭辞方式」に揃える。独自スキーマにすると Data API の公開スキーマ設定（プロジェクト全体の設定）を変える必要があるため避ける。ストレージは専用バケット `oshi-stickers`（公開読み取り・2MB・画像のみ。書き込みは運営画面から Service Role で行い、storage.objects にポリシーは追加しない）。公式シールの画像はアプリ同梱（`public/stickers`）で、`image_path` が `/` で始まるものは `domain/sticker-image.ts` がそのまま URL として使う。
 
 | テーブル | 役割 |
 |---|---|
@@ -133,7 +133,7 @@ Supabase：読み取りは RLS、書き込みは DB関数（RPC） ← 重要ロ
 
 - 読み取りは `client/queries.ts` の `useXxx()`。同じキーのデータは画面をまたいで使い回して即表示し、画面を開くたびに裏で取り直す（stale-while-revalidate）。
 - 書き込みは `client/mutations.ts`。成功したら `invalidateAll()` で表示中のデータを取り直す（それ以外は次に開いたとき取り直される）。**新しい書き込みを追加したら必ず mutations.ts 経由にすること**（取り直し漏れを防ぐ）。
-- フォームは `components/ActionForm.tsx`。冪等キー `requestId` をフォームごとに自動で付け、成功するまで同じ値を使い回す。
+- 書き込みは画面から `useAction(操作)` で呼ぶ（`src/ui/useAction.ts`）。冪等キー `requestId` を自動で付け、成功するまで同じ値を使い回す。入力の多い運営画面だけは `ui/Form.tsx`（中の input をそのまま送る）。
 - 宛先は画面では `@handle` で入力し、mutations 側で `user_id` に変換する。
 - RPC のエラーコードは `domain/errors.ts` で日本語に変換する。
 - 「古いキャッシュで判断してはいけない処理」（ログイン状態による画面遷移など）は `useQuery().fresh` を見る。

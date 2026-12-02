@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LegalPage } from "@/components/LegalPage";
+import { LegalPage } from "@/screens/legal/LegalPage";
 
 export const metadata: Metadata = { title: "利用規約｜推されーと" };
 

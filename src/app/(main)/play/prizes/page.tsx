@@ -1,8 +1,5 @@
 "use client";
 
-import { PrizePage } from "@/minigame/PachiPage";
+import { PrizesScreen } from "@/screens/play/PrizesScreen";
 
-// 景品交換所（画面案 Y03）
-export default function PrizesPage() {
-  return <PrizePage />;
-}
+export default PrizesScreen;

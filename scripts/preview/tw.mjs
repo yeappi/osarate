@@ -20,7 +20,7 @@ const walk = (d) => {
   for (const f of readdirSync(d)) {
     const p = join(d, f);
     if (statSync(p).isDirectory()) walk(p);
-    else if (/\.(tsx?|css)$/.test(f)) for (const m of readFileSync(p, "utf8").matchAll(/[^\s"'`{}<>()=;,]+/g)) cands.add(m[0]);
+    else if (/\.(tsx?|css)$/.test(f)) for (const m of readFileSync(p, "utf8").matchAll(/[^\s"'`{}<>;=]+/g)) cands.add(m[0]);
   }
 };
 walk(join(root, "src"));

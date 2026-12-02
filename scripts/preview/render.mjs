@@ -11,9 +11,9 @@ execSync(`node ${here}build.mjs`, { stdio: "inherit" });
 const { scenes, render } = (await import("node:module")).createRequire(import.meta.url)("/tmp/preview/scenes.cjs");
 const want = process.argv.slice(2);
 const list = scenes.filter((s) => !want.length || want.includes(s.id));
-const fonts = `:root{--font-body:"Noto Sans CJK JP","Noto Sans JP",sans-serif;--font-figure-face:"Noto Serif CJK JP","Noto Serif JP",serif;--font-round-face:"Noto Sans CJK JP";--font-num-face:"Noto Sans CJK JP"}`;
+const fonts = `:root{--font-noto-sans:"Noto Sans CJK JP";--font-noto-serif:"Noto Serif CJK JP"}`;
 for (const s of list) {
-  const html = `<!doctype html><html lang="ja" data-theme="shiro"><head><meta charset="utf-8"><base href="file://${root}public/"><link rel="stylesheet" href="file:///tmp/preview/app.css"><link rel="stylesheet" href="file://${root}src/app/oshi.css"><link rel="stylesheet" href="file://${root}src/app/oshi-app.css"><style>${fonts}</style></head><body>${render(s)}</body></html>`;
+  const html = `<!doctype html><html lang="ja" data-theme="shiro"><head><meta charset="utf-8"><base href="file://${root}public/"><link rel="stylesheet" href="file:///tmp/preview/app.css"><style>${fonts}</style></head><body>${render(s)}</body></html>`;
   writeFileSync(`/tmp/preview/${s.id}.html`, html.replaceAll('src="/', `src="file://${root}public/`));
 }
 const py = `

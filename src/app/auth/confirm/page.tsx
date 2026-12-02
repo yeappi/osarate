@@ -51,17 +51,18 @@ export default function ConfirmPage() {
   }, [router]);
 
   return (
-    <main className="mx-auto max-w-sm space-y-4 p-6">
-      <h1 className="font-round text-2xl font-bold">推されーと</h1>
+    <main className="mx-auto max-w-[430px] px-6 pt-24 text-center">
+      <h1 className="font-figure text-[28px] font-semibold tracking-[0.08em]">推されーと</h1>
       {error ? (
         <>
-          <p className="text-sm text-accent-ink">{error}</p>
-          <p className="text-sm">
-            <Link href="/reset" className="link">パスワード再設定</Link>　/　<Link href="/login" className="link">ログイン</Link>
+          <p className="mt-6 text-[13px] text-err">{error}</p>
+          <p className="mt-4 flex justify-center gap-4 text-[13px] text-ink-2">
+            <Link href="/reset">パスワードの再設定</Link>
+            <Link href="/login">ログイン</Link>
           </p>
         </>
       ) : (
-        <p className="text-sm">確認しています…</p>
+        <p className="mt-6 text-[13px] text-ink-2">確認しています…</p>
       )}
     </main>
   );

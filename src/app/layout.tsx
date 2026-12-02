@@ -1,20 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_JP, Noto_Serif_JP, Outfit, Zen_Maru_Gothic } from "next/font/google";
+import { Noto_Sans_JP, Noto_Serif_JP } from "next/font/google";
 import { FloatMemo } from "@/features/feedback/FloatMemo";
-import { ToastProvider } from "@/components/ui/Toast";
+import { ToastProvider } from "@/ui";
 import "./globals.css";
-import "./oshi.css";
-import "./oshi-app.css";
 
-// 文字はテーマの部品（--font-body / --font-round-face / --font-num-face）として渡す
-const body = Noto_Sans_JP({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-body", preload: false });
-const round = Zen_Maru_Gothic({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-round-face", preload: false });
-const figure = Noto_Serif_JP({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-figure-face", preload: false });
-const num = Outfit({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-num-face" });
+// 本文はゴシック、数値と名前は明朝（デザインボード「白」）
+const sans = Noto_Sans_JP({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-noto-sans", preload: false });
+const serif = Noto_Serif_JP({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-noto-serif", preload: false });
 
-const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
-  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  : "http://localhost:3000";
+const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -24,13 +18,11 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/og.png"] },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#ffffff",
-};
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ja" data-theme="shiro" className={`${body.variable} ${round.variable} ${num.variable} ${figure.variable}`}>
+    <html lang="ja" data-theme="shiro" className={`${sans.variable} ${serif.variable}`}>
       <body>
         <ToastProvider>{children}</ToastProvider>
         <FloatMemo />
