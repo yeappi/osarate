@@ -6,7 +6,10 @@ import ShopPage from "@/app/(main)/shop/page";
 import SearchPage from "@/app/(main)/search/page";
 import { PachiPage, PrizePage } from "@/minigame/PachiPage";
 import MePage from "@/app/(main)/me/page";
-import { BOOKS, ME, QUESTS, MACHINES, PRIZES, RANKING, SEALED, SHOP, SHOWCASE, UNITS } from "./data";
+import StoragePage from "@/app/(main)/stickers/storage/page";
+import GiftsPage from "@/app/(main)/gifts/page";
+import DexPage from "@/app/(main)/dex/[slug]/page";
+import { BOOKS, ME, QUESTS, MACHINES, PRIZES, RANKING, SEALED, SHOP, SHOWCASE, STORAGE, TRANSFERS, UNITS, DEX } from "./data";
 
 // 画面案の ID → 本物の画面。path は usePathname が返す値
 type Scene = { id: string; mock: string; path: string; search?: string; params?: Record<string, string>; data?: Record<string, unknown>; node: () => JSX.Element };
@@ -73,6 +76,9 @@ export const scenes: Scene[] = [
     },
     node: () => <MainLayout><MePage /></MainLayout>,
   },
+  { id: "N05", mock: "N05-stock", path: "/stickers/storage", data: { "client/queries:useStorage": STORAGE, "client/queries:useStickers": SEALED }, node: () => <MainLayout><StoragePage /></MainLayout> },
+  { id: "N08", mock: "N08-bag-gifts", path: "/gifts", data: { "client/queries:useTransfers": TRANSFERS, "client/queries:useStickers": SEALED, "client/queries:useStorage": STORAGE }, node: () => <MainLayout><GiftsPage /></MainLayout> },
+  { id: "D01", mock: "D01-dex", path: "/dex/main", params: { slug: "main" }, data: { "client/queries:useDex": DEX }, node: () => <MainLayout><DexPage /></MainLayout> },
 ];
 
 const g = globalThis as Record<string, unknown>;

@@ -5,11 +5,11 @@ import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
 import { StickerView } from "@/components/StickerView";
-import { Empty, Sheet } from "@/components/ui";
+import { Sheet } from "@/components/ui";
 import { sendPresent } from "@/client/mutations";
 import { useMe, useStickers, useStorage, useUnreadGifts } from "@/client/queries";
 import { RecipientFields, useToParam } from "@/features/gift/RecipientFields";
-import { BagTabs } from "@/features/stickers/parts";
+import { Art, BagTabs } from "@/features/stickers/parts";
 import { groupByType } from "@/domain/group";
 import type { Sticker } from "@/domain/types";
 
@@ -26,36 +26,40 @@ export default function StoragePage() {
   const [present, setPresent] = useState(false);
 
   return (
-    <div>
+    <>
       <BagTabs active="stock" sealed={sealed.data?.length} gifts={unread.data ?? undefined} stock={storage.data?.length} />
-      {toParam && <p className="mb-3 rounded-l bg-fill px-3.5 py-2.5 text-xs text-sub">{toParam} さんへのお礼：贈りたいシールを選んでください</p>}
+      {toParam && <p className="notice info">{toParam} さんへのお礼：贈りたいシールを選んでください</p>}
       {!storage.data ? (
         <Loading error={storage.error} />
       ) : groups.length === 0 ? (
-        <Empty title="保管は、まだ空です" body="パックを開けると、ここに入ります。">
-          <Link href="/bag" className="btn-sub">
-            バッグを見る
-          </Link>
-          <Link href="/shop" className="btn-sub">
-            SHOPで探す
-          </Link>
-        </Empty>
+        <div className="empty-c">
+          <b>保管は、まだ空です</b>
+          <p>パックを開けると、ここに入ります。</p>
+          <div className="two-btn">
+            <Link className="btn-ink" href="/bag">
+              バッグを見る
+            </Link>
+            <Link className="btn-line" href="/shop">
+              SHOPで探す
+            </Link>
+          </div>
+        </div>
       ) : (
         <>
-          <p className="fnote -mt-1 mb-3">開けたシールのうち、シール帳に貼っていないもの。</p>
-          <ul className="grid grid-cols-3 gap-x-3 gap-y-4">
+          <p className="fnote" style={{ margin: "-4px 0 12px" }}>
+            開けたシールのうち、シール帳に貼っていないもの。
+          </p>
+          <div className="grid3">
             {groups.map(({ first, count }) => (
-              <li key={first.id}>
-                <button type="button" onClick={() => setSel({ s: first, count })} className="flex w-full flex-col gap-1.5 text-left">
-                  <div className="relative grid aspect-square place-items-center rounded-m bg-tile">
-                    <StickerView name={first.type.name} imagePath={first.type.image_path} w={first.type.width} h={first.type.height} fixed={78} />
-                    {count > 1 && <span className="absolute bottom-1.5 right-2 font-num text-[11px] text-ink-3">×{count}</span>}
-                  </div>
-                  <b className="truncate text-xs font-semibold">{first.type.name}</b>
-                </button>
-              </li>
+              <button key={first.id} type="button" className={`cell${sel?.s.id === first.id ? " sel" : ""}`} onClick={() => setSel({ s: first, count })}>
+                <div className="tile">
+                  <Art name={first.type.name} path={first.type.image_path} />
+                  {count > 1 && <span className="chip-s line">×{count}</span>}
+                </div>
+                <b>{first.type.name}</b>
+              </button>
             ))}
-          </ul>
+          </div>
         </>
       )}
 
@@ -92,6 +96,6 @@ export default function StoragePage() {
           </ActionForm>
         )}
       </Sheet>
-    </div>
+    </>
   );
 }

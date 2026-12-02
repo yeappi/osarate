@@ -36,3 +36,5 @@
 .mk .app.live > .board .id { top: 30%; }
 .mk .app.live > .sheet { padding-bottom: calc(var(--nav-h) + 12px); }
 .mk .acts form { display: contents; }
+/* 画面案の .btn-big は上に 22px あけるが、シートの中ではすき間を親が決めるので消す */
+.mk .btn-big { margin-top: 0; width: 100%; }

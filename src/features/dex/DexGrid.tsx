@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { StickerView } from "@/components/StickerView";
-import { Chips, Sheet } from "@/components/ui";
+import { Sheet } from "@/components/ui";
+import { Art } from "@/features/stickers/parts";
 import { buySticker } from "@/client/mutations";
 import { formatNum, rarityLabel } from "@/domain/format";
 import type { DexEntry } from "@/domain/types";
@@ -17,15 +18,15 @@ type Props =
 export function DexProgress({ owned, total }: { owned: number; total: number }) {
   const pct = total ? Math.round((owned / total) * 100) : 0;
   return (
-    <div className="mb-4 flex items-center gap-3">
-      <span className="figure text-[28px] leading-none">
+    <div className="progress">
+      <span className="pct">
         {pct}
-        <small className="text-sm">%</small>
+        <small>%</small>
       </span>
-      <div className="h-1 flex-1 overflow-hidden rounded-full bg-fill">
-        <i className="block h-full rounded-full bg-ink transition-all" style={{ width: `${pct}%` }} />
+      <div className="meter">
+        <i style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-xs text-ink-3">
+      <span className="sub">
         {owned} / {total} 種
       </span>
     </div>
@@ -53,24 +54,26 @@ export function DexGrid(props: Props) {
   return (
     <>
       {cats.length > 2 && (
-        <div className="mb-4">
-          <Chips items={cats.map((c) => ({ value: c.key, label: c.label }))} value={cat} onChange={setCat} />
+        <div className="chips" style={{ margin: "0 0 14px" }}>
+          {cats.map((c) => (
+            <button key={c.key} type="button" className={cat === c.key ? "on" : undefined} onClick={() => setCat(c.key)}>
+              {c.label}
+            </button>
+          ))}
         </div>
       )}
-      <ul className="grid grid-cols-3 gap-x-3 gap-y-4">
+      <div className="grid3">
         {entries.map((e) => (
-          <li key={e.type_id}>
-            <button type="button" onClick={() => setSel(e)} className="flex w-full flex-col gap-1 text-left">
-              <div className="relative grid aspect-square place-items-center rounded-m bg-tile">
-                <StickerView name={e.name} imagePath={e.image_path} w={e.width} h={e.height} fixed={76} gray={!e.owned} />
-                {!e.owned && e.dex_purchasable && <span className="absolute left-1.5 top-1.5 rounded-full bg-surface/90 px-1.5 py-0.5 text-[10px] text-sub">購入可</span>}
-              </div>
-              <b className={`mt-1 truncate text-xs font-semibold ${e.owned ? "" : "text-ink-3"}`}>{e.name}</b>
-              {!e.owned && e.dex_purchasable && <span className="text-[11px] text-sub">{formatNum(e.price)}pt</span>}
-            </button>
-          </li>
+          <button key={e.type_id} type="button" className={`cell${e.owned ? "" : " off"}`} onClick={() => setSel(e)}>
+            <div className="tile">
+              <Art name={e.name} path={e.image_path} />
+              {!e.owned && e.dex_purchasable && <span className="chip-s">購入可</span>}
+            </div>
+            <b>{e.name}</b>
+            {!e.owned && (e.dex_purchasable ? <span className="pr">{formatNum(e.price)}pt</span> : <span className="pr none">SHOP・遊び場</span>)}
+          </button>
         ))}
-      </ul>
+      </div>
 
       <Sheet open={!!sel} onClose={() => setSel(null)}>
         {sel && (

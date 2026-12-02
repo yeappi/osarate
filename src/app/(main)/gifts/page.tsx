@@ -2,10 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
-import { Empty } from "@/components/ui";
-import { markGiftsSeen, report } from "@/client/mutations";
+import { markGiftsSeen } from "@/client/mutations";
 import { useMe, useStickers, useStorage, useTransfers } from "@/client/queries";
 import { avatarColor } from "@/features/shell/icons";
 import { BagTabs } from "@/features/stickers/parts";
@@ -31,89 +29,73 @@ export default function GiftsPage() {
   const nIn = (rows.data ?? []).filter((r) => r.to_user === uid).length;
   const nOut = (rows.data ?? []).length - nIn;
 
+  const ago = (s: string) => {
+    const h = Math.floor((Date.now() - Date.parse(s)) / 3600000);
+    return h < 1 ? "さっき" : h < 24 ? `${h}時間前` : h < 48 ? "昨日" : new Date(s).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" });
+  };
+
   return (
-    <div>
+    <>
       <BagTabs active="gifts" sealed={sealed.data?.length} stock={storage.data?.length} />
-      <div className="mb-3 grid grid-cols-2 rounded-m bg-fill p-1">
-        {(
-          [
-            ["in", `届いた ${nIn}`],
-            ["out", `贈った ${nOut}`],
-          ] as const
-        ).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setTab(k)} className={`h-9 rounded-[8px] text-[13px] ${tab === k ? "bg-surface font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-sub"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {!rows.data ? (
-        <Loading error={rows.error} />
-      ) : list.length === 0 ? (
-        tab === "in" ? (
-          <Empty title="まだ届いていません" body="フォローした人の名刺から、ギフトを贈り合えます。">
-            <Link href="/search" className="btn-sub">
-              探す
+      <section style={{ marginTop: 6 }}>
+        <div className="sec-h">
+          <h2>{tab === "in" ? "届いたギフト" : "贈ったギフト"}</h2>
+          <span style={{ display: "flex", gap: 10 }}>
+            <button type="button" className={tab === "in" ? "on" : undefined} onClick={() => setTab("in")}>
+              届いた {nIn}
+            </button>
+            <button type="button" className={tab === "out" ? "on" : undefined} onClick={() => setTab("out")}>
+              贈った {nOut}
+            </button>
+          </span>
+        </div>
+        {!rows.data ? (
+          <Loading error={rows.error} />
+        ) : list.length === 0 ? (
+          <div className="empty-c">
+            <b>{tab === "in" ? "まだ届いていません" : "まだ贈っていません"}</b>
+            <p>{tab === "in" ? "フォローした人の名刺から、ギフトを贈り合えます。" : "バッグの未開封のパックや、図鑑・SHOPから贈れます。"}</p>
+            <Link className="btn-ink" href={tab === "in" ? "/search" : "/bag"}>
+              {tab === "in" ? "探す" : "バッグを見る"}
             </Link>
-          </Empty>
+          </div>
         ) : (
-          <Empty title="まだ贈っていません" body="バッグの未開封のパックや、図鑑・SHOPから贈れます。">
-            <Link href="/bag" className="btn-sub">
-              バッグを見る
-            </Link>
-          </Empty>
-        )
-      ) : (
-        <ul>
-          {list.map((r) => {
+          list.map((r) => {
             const received = r.to_user === uid;
             const other = received ? r.from : r.to;
             const isNew = received && (unseen.current?.has(r.id) ?? !r.seen_at);
             return (
-              <li key={r.id} className="border-b border-line py-4">
-                <div className="flex items-center gap-3">
-                  <Link
-                    href={`/u/${other.handle}`}
-                    className="figure flex h-10 w-10 flex-none items-center justify-center rounded-full text-base text-white"
-                    style={{ background: avatarColor(other.display_name) }}
-                  >
+              <div key={r.id}>
+                <div className="gift">
+                  <Link className="av" href={`/u/${other.handle}`} style={{ background: avatarColor(other.display_name) }}>
                     {other.display_name.slice(0, 1)}
                   </Link>
-                  <div className="min-w-0 flex-1">
-                    <b className="block truncate text-sm font-semibold">
-                      {isNew && <span className="mr-1.5 inline-block h-[7px] w-[7px] rounded-full bg-accent align-middle" aria-label="新しい" />}
-                      {received ? `${other.display_name}から` : `${other.display_name}へ`}
+                  <div className="t">
+                    <b>
+                      {received ? `${other.display_name}から` : `${other.display_name}へ`} {r.sticker.type.name}
+                      {isNew && <i style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: "var(--accent)", marginLeft: 6, verticalAlign: "middle" }} aria-label="新しい" />}
                     </b>
-                    <span className="text-xs text-ink-3">
-                      {r.sticker.type.name}・{r.kind === "gift" ? "未開封のギフト" : "プレゼント"}・{new Date(r.created_at).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}
+                    <span>
+                      {r.message ? `「${r.message}」・` : ""}
+                      {ago(r.created_at)}
                     </span>
                   </div>
-                  {r.kind === "gift" && received && <span className="text-xs text-mint">+{r.reward}pt</span>}
+                  {received && (
+                    <Link className={isNew ? "btn-ink" : "btn-line"} href={`/stickers/storage?to=@${other.handle}`}>
+                      お礼する
+                    </Link>
+                  )}
                 </div>
-                {r.message && <p className="ml-[52px] mt-2 rounded-[4px_12px_12px_12px] bg-fill px-3 py-2 text-[13px] leading-relaxed">{r.message}</p>}
-                {received && (
-                  <div className="ml-[52px] mt-2.5 flex flex-wrap items-center gap-2">
-                    <Link href={`/stickers/storage?to=@${other.handle}`} className="btn-pill">
-                      手持ちからお礼
-                    </Link>
-                    <Link href={`/u/${other.handle}/dex/main`} className="btn-pill">
-                      図鑑から贈る
-                    </Link>
-                    <details className="ml-auto text-xs text-ink-3">
-                      <summary className="cursor-pointer">通報</summary>
-                      <ActionForm action={report} submitLabel="通報する" className="mt-1 flex flex-col gap-1">
-                        <input type="hidden" name="target" value={r.from_user} />
-                        <input type="hidden" name="transferId" value={r.id} />
-                        <input name="reason" maxLength={300} placeholder="理由（任意）" className="input w-full" />
-                      </ActionForm>
-                    </details>
-                  </div>
-                )}
-              </li>
+              </div>
             );
-          })}
-        </ul>
+          })
+        )}
+      </section>
+      {tab === "in" && nIn > 0 && (
+        <p className="fnote" style={{ marginTop: 12 }}>
+          未開封のギフトは、バッグの「未開封」に入っています。
+        </p>
       )}
-      {tab === "in" && nIn > 0 && <p className="fnote mt-3">未開封のギフトは、バッグの「未開封」に入っています。</p>}
-    </div>
+    </>
   );
 }

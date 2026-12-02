@@ -123,7 +123,7 @@ export function ProfileView({ profile }: { profile: PublicProfile }) {
               return (
                 <Link key={d.slug} className="dex-row" href={isSelf ? `/dex/${d.slug}` : `/u/${profile.handle}/dex/${d.slug}`}>
                   <div className="t">
-                    <b>{d.name}</b>
+                    <b>{d.name}図鑑</b>
                     <span>
                       {d.owned} / {d.total} 種
                     </span>

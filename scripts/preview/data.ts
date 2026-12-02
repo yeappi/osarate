@@ -62,3 +62,21 @@ export const SHOWCASE = {
     bg("medal", "/stickers/pop_pop_medal.png", 118, 620, 54), bg("wave", "/stickers/fresh_fr_wave.png", 196, 660, 64),
   ],
 };
+
+export const TRANSFERS = [
+  { id: "t1", kind: "gift", from_user: "x1", to_user: "u1", reward: 30, message: "応援してるよ", seen_at: null, created_at: new Date(Date.now() - 3 * 3600000).toISOString(),
+    from: { handle: "mio_s", display_name: "みお" }, to: { handle: "yeappi", display_name: "やぴ" }, sticker: { type: { name: "シール1枚" } } },
+  { id: "t2", kind: "gift", from_user: "x2", to_user: "u1", reward: 30, message: null, seen_at: "x", created_at: new Date(Date.now() - 30 * 3600000).toISOString(),
+    from: { handle: "ren_k", display_name: "れん" }, to: { handle: "yeappi", display_name: "やぴ" }, sticker: { type: { name: "シール1枚" } } },
+];
+export const STORAGE = [
+  ["アンティークの香水瓶", "/stickers/legend_perfume.webp"], ["夜の月", "/stickers/dark_dk_moon.png"], ["LUCKY!", "/stickers/pop_pop_lucky.png"],
+  ["地下の半券", "/stickers/dark_dk_ticket.png"], ["なみ", "/stickers/fresh_fr_wave.png"], ["タロット・月", "/stickers/dream_dd_tarot.png"],
+].map(([name, img], i) => ({ id: `o${i}`, type_id: 200 + i, owner_id: "u1", serial_no: i, state: "opened", gifted: false, acquired_at: "2026-12-01",
+  type: { id: 200 + i, name, image_path: img, width: 120, height: 120, rarity: "common", charm: 10, price: 100 } }));
+
+export const DEX = [
+  ["宝石の王冠", "/stickers/legend_crown.webp", true, false, 0], ["ステンドグラスの月", "/stickers/legend_moon.webp", false, true, 24000], ["黄金の孔雀", "/stickers/legend_peacock.webp", false, true, 45000],
+  ["アンティークの香水瓶", "/stickers/legend_perfume.webp", true, false, 0], ["タロット・月", "/stickers/dream_dd_tarot.png", true, false, 0], ["サーフクラブ", "/stickers/fresh_fr_surf.png", true, false, 0],
+  ["モータークラブ", "/stickers/dark_dk_emblem.png", true, false, 0], ["夜の月", "/stickers/dark_dk_moon.png", false, true, 1800], ["地下の半券", "/stickers/dark_dk_ticket.png", true, false, 0],
+].map(([name, image_path, owned, dex_purchasable, price], i) => ({ type_id: i, name, image_path, owned, dex_purchasable, price, width: 120, height: 120, rarity: "rare", charm: 10, series: null, category: "theme" }));

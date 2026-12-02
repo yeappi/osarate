@@ -16,15 +16,11 @@ export default function MyDexPage() {
   if (!dex) return <p className="py-10 text-center text-sm text-sub">図鑑が見つかりません</p>;
 
   return (
-    <div>
-      <nav className="-mx-5 mb-4 flex gap-6 border-b border-line px-5" aria-label="図鑑の切り替え">
+    <>
+      <nav className="seg" aria-label="図鑑の切り替え">
         {DEXES.map((d) => (
-          <Link
-            key={d.slug}
-            href={`/dex/${d.slug}`}
-            className={`relative py-2.5 text-sm ${d.slug === slug ? "font-semibold text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded after:bg-primary" : "text-ink-3"}`}
-          >
-            {d.name}
+          <Link key={d.slug} href={`/dex/${d.slug}`} className={d.slug === slug ? "on" : undefined}>
+            {d.name.replace(/図鑑$/, "")}
           </Link>
         ))}
       </nav>
@@ -36,6 +32,6 @@ export default function MyDexPage() {
           <DexGrid entries={entries.data} mode="self" />
         </>
       )}
-    </div>
+    </>
   );
 }
