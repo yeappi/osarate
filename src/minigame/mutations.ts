@@ -41,3 +41,15 @@ export async function firstCoins(claim: boolean): Promise<{ available: boolean; 
   if (claim) invalidateAll();
   return data as { available: boolean; granted: number; amount?: number };
 }
+
+/** 猫競馬・スクラッチ：サーバーの抽選を呼ぶ（POST /api/play/[game]）。結果は DB が保存したもの */
+export async function play(game: "cats" | "scratch", body: { action: "refresh" | "play"; slot?: number; pick?: number; bet?: number; requestId?: string }) {
+  const res = await fetch(`/api/play/${game}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ requestId: crypto.randomUUID(), ...body }),
+  });
+  const json = (await res.json().catch(() => ({ ok: false, message: "通信できませんでした" }))) as { ok: boolean; message?: string; result?: Record<string, unknown> };
+  invalidateAll();
+  return json;
+}

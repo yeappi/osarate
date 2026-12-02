@@ -8,6 +8,7 @@ import { StickerView } from "@/components/StickerView";
 import { Empty, Seg, Sheet } from "@/components/ui";
 import { useListings, useMailStatus, useMe } from "@/client/queries";
 import { formatNum } from "@/domain/format";
+import { CatsPanel, ScratchPanel } from "./GamesPanels";
 import { cashout, exchange, firstCoins, lend, spin } from "./mutations";
 import { useMachineBoard, useSpinConfig } from "./queries";
 
@@ -25,6 +26,7 @@ export function PachiPage() {
   const points = me.data?.wallet?.points ?? 0;
   const [tab, setTab] = useState<"play" | "prize">("play");
   const [sheet, setSheet] = useState<"lend" | "cashout" | null>(null);
+  const [game, setGame] = useState<"cats" | "scratch" | null>(null);
   const mail = useMailStatus(!!me.data?.profile);
   const [first, setFirst] = useState<number | null>(null);
   useEffect(() => {
@@ -80,36 +82,29 @@ export function PachiPage() {
                     今日 {formatNum(m.spins)}回転・当たり {formatNum(m.hits)}・大当たり {m.big_hits}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
-                    {[1, cfg.max].map((n) => (
-                      <ActionForm key={n} action={spin} className="flex flex-col items-start gap-1">
-                        <input type="hidden" name="machine" value={m.id} />
-                        <input type="hidden" name="spins" value={n} />
-                        <button type="submit" className={n === 1 ? "btn-pill" : "btn-pill bg-primary text-on-primary"} disabled={balls < cfg.cost * n}>
-                          {n}回転
-                        </button>
-                      </ActionForm>
-                    ))}
-                  </div>
+                    {(
+                [
+                  ["cats", "猫競馬", "猫に賭けて走らせる"],
+                  ["scratch", "スクラッチ", "削って、同じ絵が3つで当たり"],
+                ] as const
+              ).map(([key, name, sub]) => (
+                <li key={key}>
+                  <button type="button" onClick={() => setGame(key)} className="flex w-full items-center gap-3 border-b border-line py-3.5 text-left">
+                    <div className="flex-1">
+                      <b className="block text-[15px] font-semibold">{name}</b>
+                      <span className="text-xs text-ink-3">{sub}</span>
+                    </div>
+                    <span className="btn-pill">遊ぶ</span>
+                  </button>
                 </li>
               ))}
-            </ul>
-          )}
-          <div className="mt-6">
-            <h2 className="figure mb-1 text-lg">ほかの遊び</h2>
-            <ul>
-              {[
-                ["釣り堀", "池に投げて、合わせて釣る"],
-                ["猫競馬", "猫に賭けて走らせる"],
-                ["スクラッチ", "削って当たりを見る"],
-              ].map(([name, sub]) => (
-                <li key={name} className="flex items-center gap-3 border-b border-line py-3.5 opacity-60">
-                  <div className="flex-1">
-                    <b className="block text-[15px] font-semibold">{name}</b>
-                    <span className="text-xs text-ink-3">{sub}</span>
-                  </div>
-                  <span className="text-[11px] text-ink-3">準備中</span>
-                </li>
-              ))}
+              <li className="flex items-center gap-3 border-b border-line py-3.5 opacity-60">
+                <div className="flex-1">
+                  <b className="block text-[15px] font-semibold">釣り堀</b>
+                  <span className="text-xs text-ink-3">池に投げて、合わせて釣る</span>
+                </div>
+                <span className="text-[11px] text-ink-3">準備中</span>
+              </li>
             </ul>
           </div>
         </>
@@ -179,6 +174,10 @@ export function PachiPage() {
             精算する
           </button>
         </ActionForm>
+      </Sheet>
+      <Sheet open={game !== null} onClose={() => setGame(null)} title={game === "cats" ? "猫競馬" : "スクラッチ"} tall>
+        {game === "cats" && <CatsPanel coins={balls} />}
+        {game === "scratch" && <ScratchPanel coins={balls} />}
       </Sheet>
       <Sheet open={first !== null} onClose={() => setFirst(null)} title={`はじめての ${formatNum(first ?? 1000)}コイン`}>
         <div className="pb-1 text-center">
