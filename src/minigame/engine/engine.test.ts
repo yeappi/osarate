@@ -44,3 +44,30 @@ describe("スクラッチ", () => {
     }
   });
 });
+
+import { FISH, cast, drawPond, hook } from "./pond";
+
+describe("釣り堀", () => {
+  it("60種（根魚30・回遊魚20・どこでも10）、名前は重ならない", () => {
+    expect(FISH).toHaveLength(60);
+    expect(new Set(FISH.map((f) => f.name)).size).toBe(60);
+  });
+  it("合わせの時間に入れば釣れて、早い・遅いはバラす", () => {
+    const rng = seededRng(11);
+    let st = drawPond(1, 0);
+    st.public.bait = 10000;
+    let got = 0;
+    for (let i = 0; i < 2000; i++) {
+      const c = cast(st, 4, 0.5, 1, 0, rng);
+      st = c.next;
+      if (!c.bite) continue;
+      const h = hook(st, 10, rng);
+      expect(h.ok).toBe(true);
+      st = h.next;
+      got++;
+    }
+    expect(got).toBeGreaterThan(0);
+    const c = cast({ ...st, public: { ...st.public, bait: 5 } }, 4, 0.5, 1, 0, rng);
+    if (c.bite) expect(hook(c.next, -50, rng).ok).toBe(false);
+  });
+});

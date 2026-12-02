@@ -9,6 +9,7 @@ import { Empty, Seg, Sheet } from "@/components/ui";
 import { useListings, useMailStatus, useMe } from "@/client/queries";
 import { formatNum } from "@/domain/format";
 import { CatsPanel, ScratchPanel } from "./GamesPanels";
+import { PondPanel } from "./PondPanel";
 import { cashout, exchange, firstCoins, lend, spin } from "./mutations";
 import { useMachineBoard, useSpinConfig } from "./queries";
 
@@ -26,7 +27,7 @@ export function PachiPage() {
   const points = me.data?.wallet?.points ?? 0;
   const [tab, setTab] = useState<"play" | "prize">("play");
   const [sheet, setSheet] = useState<"lend" | "cashout" | null>(null);
-  const [game, setGame] = useState<"cats" | "scratch" | null>(null);
+  const [game, setGame] = useState<"cats" | "scratch" | "pond" | null>(null);
   const mail = useMailStatus(!!me.data?.profile);
   const [first, setFirst] = useState<number | null>(null);
   useEffect(() => {
@@ -101,6 +102,7 @@ export function PachiPage() {
             <ul>
               {(
                 [
+                  ["pond", "釣り堀", "池に投げて、沈めて止めて、合わせて釣る"],
                   ["cats", "猫競馬", "猫に賭けて走らせる"],
                   ["scratch", "スクラッチ", "削って、同じ絵が3つで当たり"],
                 ] as const
@@ -115,13 +117,6 @@ export function PachiPage() {
                   </button>
                 </li>
               ))}
-              <li className="flex items-center gap-3 border-b border-line py-3.5 opacity-60">
-                <div className="flex-1">
-                  <b className="block text-[15px] font-semibold">釣り堀</b>
-                  <span className="text-xs text-ink-3">池に投げて、合わせて釣る</span>
-                </div>
-                <span className="text-[11px] text-ink-3">準備中</span>
-              </li>
             </ul>
           </div>
         </>
@@ -192,9 +187,10 @@ export function PachiPage() {
           </button>
         </ActionForm>
       </Sheet>
-      <Sheet open={game !== null} onClose={() => setGame(null)} title={game === "cats" ? "猫競馬" : "スクラッチ"} tall>
+      <Sheet open={game !== null} onClose={() => setGame(null)} title={game === "cats" ? "猫競馬" : game === "pond" ? "釣り堀" : "スクラッチ"} tall>
         {game === "cats" && <CatsPanel coins={balls} />}
         {game === "scratch" && <ScratchPanel coins={balls} />}
+        {game === "pond" && <PondPanel coins={balls} />}
       </Sheet>
       <Sheet open={first !== null} onClose={() => setFirst(null)} title={`はじめての ${formatNum(first ?? 1000)}コイン`}>
         <div className="pb-1 text-center">

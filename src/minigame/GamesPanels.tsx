@@ -8,7 +8,7 @@ import { usePlayUnits, type CatsPublic, type ScratchPublic } from "./queries";
 
 // 猫競馬（画面案 Y06・Y09）とスクラッチ（Y07）。シートの中に出す。抽選はサーバー
 
-function useUnits<P>(game: "cats" | "scratch") {
+export function useUnits<P>(game: "cats" | "scratch" | "pond") {
   const q = usePlayUnits<P>(game);
   const [tried, setTried] = useState<string | null>(null);
   // まだない・日付が変わった → 引き直す（同じ日に何度も失敗し続けないよう、1日1回まで）
