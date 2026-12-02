@@ -144,7 +144,7 @@ function Board({
               ["応援力", profile.support_total],
             ] as const
           ).map(([label, v], i) => (
-            <div key={label} className={cx("flex flex-col items-center", i && "border-l border-hair")}>
+            <div key={label} className={cx("flex flex-col items-center", i > 0 && "border-l border-hair")}>
               <span className="text-xs tracking-[0.08em] text-ink-2">{label}</span>
               <span className="figure text-[28px] leading-[1.15]">{formatNum(v)}</span>
             </div>
