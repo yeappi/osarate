@@ -5,6 +5,11 @@ import { redirect } from "next/navigation";
 import { fail, ok, str, type ActionState } from "@/server/action";
 import { createSupabaseForEmailLinks } from "@/server/supabase/implicit";
 import { createSupabaseServer } from "@/server/supabase/server";
+import { createSupabaseAdmin } from "@/server/supabase/admin";
+
+/** ID 登録のアカウントに付ける内部用メール（届かないドメイン）。本物のメールはあとで登録する（SPEC §3） */
+const ID_MAIL_DOMAIN = "users.oshirate.invalid";
+const idMail = (id: string) => `${id.toLowerCase()}@${ID_MAIL_DOMAIN}`;
 
 async function origin(): Promise<string> {
   const h = await headers();
@@ -28,9 +33,45 @@ function isRateLimited(error: { status?: number; code?: string } | null): boolea
 
 export async function signInAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const supabase = await createSupabaseServer();
-  const { error } = await supabase.auth.signInWithPassword({ email: str(fd, "email"), password: str(fd, "password") });
-  if (error) return fail("メールアドレスかパスワードが違います");
+  // ID でもメールアドレスでも入れる（メールで登録した人はそのまま）
+  const who = str(fd, "id") || str(fd, "email");
+  const email = who.includes("@") ? who : idMail(who.replace(/^@/, ""));
+  const { error } = await supabase.auth.signInWithPassword({ email, password: str(fd, "password") });
+  if (error) return fail("IDかパスワードが違います");
   redirect("/me");
+}
+
+/**
+ * ID・パスワード・ニックネームだけの登録（画面案 A03）。
+ * Service Role で「内部用メール・確認ずみ」のアカウントを作り、そのままログインしてプロフィールを作る。
+ * Supabase の認証設定（他のアプリと共有）は変えない。
+ */
+export async function signUpWithIdAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const id = str(fd, "id").replace(/^@/, "");
+  const nickname = str(fd, "nickname");
+  const password = str(fd, "password");
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(id)) return fail("IDは英数字と _ で3〜20文字にしてください");
+  if (!nickname || nickname.length > 30) return fail("ニックネームを1〜30文字で入れてください");
+  if (password.length < 8) return fail("パスワードは8文字以上にしてください");
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return fail("いまはIDでの登録を準備中です。下の「メールアドレスで登録する」から登録してください");
+
+  const admin = createSupabaseAdmin();
+  const taken = await admin.from("oshi_profiles").select("user_id").ilike("handle", id).maybeSingle();
+  if (taken.data) return fail("このIDは使われています。ほかのIDにしてください");
+  const created = await admin.auth.admin.createUser({ email: idMail(id), password, email_confirm: true, user_metadata: { app: "oshirate", id } });
+  if (created.error || !created.data.user) return fail("このIDは使われています。ほかのIDにしてください");
+
+  const supabase = await createSupabaseServer();
+  const signed = await supabase.auth.signInWithPassword({ email: idMail(id), password });
+  if (signed.error) return fail("登録できませんでした。もう一度お試しください");
+  const prof = await supabase.rpc("oshi_create_profile", { p_handle: id, p_display_name: nickname });
+  if (prof.error) {
+    // プロフィールが作れなかったら、作ったアカウントを消して最初からやり直せるようにする
+    await supabase.auth.signOut();
+    await admin.auth.admin.deleteUser(created.data.user.id);
+    return fail(prof.error.message.includes("handle_taken") ? "このIDは使われています。ほかのIDにしてください" : "登録できませんでした。もう一度お試しください");
+  }
+  redirect("/starter");
 }
 
 export async function signUpAction(_prev: ActionState, fd: FormData): Promise<ActionState> {

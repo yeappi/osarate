@@ -1,6 +1,6 @@
 "use client";
 
-// 遊び場（パチ屋）。本体とは「玉残高」と「ポイント増減」だけでつながる
+// 遊び場（パチ屋）。本体とは「コイン（DBの列名は balls）」と「ポイント増減」だけでつながる
 import { invalidateAll } from "@/client/store";
 import { sb } from "@/client/supabase";
 import type { ActionState } from "@/domain/action";
@@ -17,7 +17,7 @@ const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const n = (fd: FormData, k: string) => Number(s(fd, k)) || null;
 
 export const lend = (fd: FormData) =>
-  call<{ balls: number }>("oshi_pachi_lend", { p_request_id: s(fd, "requestId"), p_points: n(fd, "points") }, (d) => `玉を借りました（持ち玉 ${d.balls}）`);
+  call<{ balls: number }>("oshi_pachi_lend", { p_request_id: s(fd, "requestId"), p_points: n(fd, "points") }, (d) => `コインを借りました（持ちコイン ${d.balls}）`);
 
 export const cashout = (fd: FormData) =>
   call<{ gained: number }>("oshi_pachi_cashout", { p_request_id: s(fd, "requestId"), p_balls: n(fd, "balls") }, (d) => `精算しました（+${d.gained}pt）`);
@@ -28,8 +28,16 @@ export const spin = (fd: FormData) =>
   call<SpinResult>("oshi_pachi_spin", { p_request_id: s(fd, "requestId"), p_machine: n(fd, "machine"), p_spins: n(fd, "spins") }, (d) => {
     const best = d.results.reduce((a, b) => (b.pay > a.pay ? b : a), d.results[0]);
     const head = best && best.pay > 0 ? `${tierLabel(best.tier)}！ ` : "";
-    return `${head}${d.results.length}回転 → 払い出し ${d.payout}玉（持ち玉 ${d.balls}）`;
+    return `${head}${d.results.length}回転 → 払い出し ${d.payout}コイン（持ちコイン ${d.balls}）`;
   });
 
 export const exchange = (fd: FormData) =>
   call("oshi_pachi_exchange", { p_request_id: s(fd, "requestId"), p_listing_id: n(fd, "listingId") }, () => "景品と交換しました（バッグに入りました）");
+
+/** はじめての1,000コイン。claim=false で受け取れるかだけを見る */
+export async function firstCoins(claim: boolean): Promise<{ available: boolean; granted: number; amount?: number } | null> {
+  const { data, error } = await sb().rpc("oshi_pachi_first_coins", { p_claim: claim });
+  if (error) return null;
+  if (claim) invalidateAll();
+  return data as { available: boolean; granted: number; amount?: number };
+}

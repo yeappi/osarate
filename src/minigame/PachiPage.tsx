@@ -1,18 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
 import { StickerView } from "@/components/StickerView";
 import { Empty, Seg, Sheet } from "@/components/ui";
-import { useListings, useMe } from "@/client/queries";
+import { useListings, useMailStatus, useMe } from "@/client/queries";
 import { formatNum } from "@/domain/format";
-import { cashout, exchange, lend, spin } from "./mutations";
+import { cashout, exchange, firstCoins, lend, spin } from "./mutations";
 import { useMachineBoard, useSpinConfig } from "./queries";
 
 /**
  * 遊び場（画面案 Y01 入口・Y03 景品交換所）。minigame 層に閉じ込める。
- * いまある仕組み（台・玉・景品交換）の上で見た目を合わせた。コインへの名前替え、猫競馬・スクラッチ・釣り堀は DB が要るので後の回（docs/REBUILD.md §2）。
+ * 単位は「コイン」（DB の列名は balls のまま）。はじめて開くと1,000コイン。景品交換のクエストにはメール登録が要る。
+ * 猫競馬・スクラッチ・釣り堀は後の回（docs/REBUILD.md §2）。
  */
 export function PachiPage() {
   const me = useMe();
@@ -23,13 +25,18 @@ export function PachiPage() {
   const points = me.data?.wallet?.points ?? 0;
   const [tab, setTab] = useState<"play" | "prize">("play");
   const [sheet, setSheet] = useState<"lend" | "cashout" | null>(null);
+  const mail = useMailStatus(!!me.data?.profile);
+  const [first, setFirst] = useState<number | null>(null);
+  useEffect(() => {
+    void firstCoins(false).then((r) => r?.available && setFirst(r.amount ?? 1000));
+  }, []);
 
   return (
     <div>
-      {/* 持ち玉（画面案 .wallet） */}
+      {/* 持ちコイン（画面案 .wallet） */}
       <div className="flex items-center gap-3 rounded-l bg-tile px-4 py-3.5">
         <div className="flex-1">
-          <span className="block text-[11px] text-ink-3">持ち玉</span>
+          <span className="block text-[11px] text-ink-3">持ちコイン</span>
           <b className="figure text-2xl tabular-nums">{formatNum(balls)}</b>
         </div>
         <button type="button" className="btn-pill bg-surface" onClick={() => setSheet("lend")}>
@@ -55,7 +62,7 @@ export function PachiPage() {
         <>
           <div className="mb-1 flex items-baseline justify-between">
             <h2 className="figure text-lg">台</h2>
-            <span className="text-xs text-ink-3">1回転 {cfg.cost}玉</span>
+            <span className="text-xs text-ink-3">1回転 {cfg.cost}コイン</span>
           </div>
           {!board.data ? (
             <Loading error={board.error} />
@@ -67,7 +74,7 @@ export function PachiPage() {
                 <li key={m.id} className="border-b border-line py-4">
                   <div className="flex items-baseline justify-between">
                     <b className="text-[15px] font-semibold">{m.name}</b>
-                    <span className="text-[11px] text-ink-3">最大 {formatNum(m.max_payout)}玉</span>
+                    <span className="text-[11px] text-ink-3">最大 {formatNum(m.max_payout)}コイン</span>
                   </div>
                   <p className="mt-0.5 text-xs text-ink-3">
                     今日 {formatNum(m.spins)}回転・当たり {formatNum(m.hits)}・大当たり {m.big_hits}
@@ -108,6 +115,14 @@ export function PachiPage() {
         </>
       )}
 
+      {tab === "prize" && mail.data && !mail.data.has_email && (
+        <p className="mb-3 rounded-l bg-fill px-3.5 py-3 text-[12.5px] leading-relaxed text-sub">
+          勝った分を守るため、メールを登録してください。クエスト「遊び場で景品と交換する」（+700pt）にも要ります。
+          <Link href="/me/edit?tab=account" className="mt-1.5 block font-semibold text-ink underline underline-offset-4">
+            メールを登録する
+          </Link>
+        </p>
+      )}
       {tab === "prize" &&
         (!prizes.data ? (
           <Loading error={prizes.error} />
@@ -126,7 +141,7 @@ export function PachiPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <b className="block truncate text-sm font-semibold">{p.sticker_type?.name ?? p.book_type?.name}</b>
-                  <span className="text-xs text-ink-3">{formatNum(p.price)}玉</span>
+                  <span className="text-xs text-ink-3">{formatNum(p.price)}コイン{p.per_user_limit ? `・1人${p.per_user_limit}回` : ""}</span>
                 </div>
                 <ActionForm action={exchange} className="flex flex-col items-end gap-1">
                   <input type="hidden" name="listingId" value={p.id} />
@@ -139,14 +154,14 @@ export function PachiPage() {
           </ul>
         ))}
 
-      <Sheet open={sheet === "lend"} onClose={() => setSheet(null)} title="玉を借りる">
+      <Sheet open={sheet === "lend"} onClose={() => setSheet(null)} title="コインを借りる">
         <ActionForm action={lend} className="flex flex-col gap-3">
           <label className="flex items-center gap-3 text-sm text-sub">
             使うpt
             <input name="points" type="number" min={1} max={points} defaultValue={Math.min(1000, points)} className="h-12 flex-1 rounded-m bg-fill px-3.5 text-[15px] text-ink outline-none" />
           </label>
           <p className="fnote">
-            1pt で {cfg.rateIn}玉。いまの残高 {formatNum(points)}pt
+            1pt で {cfg.rateIn}コイン。いまの残高 {formatNum(points)}pt
           </p>
           <button type="submit" className="btn-big">
             借りる
@@ -156,14 +171,33 @@ export function PachiPage() {
       <Sheet open={sheet === "cashout"} onClose={() => setSheet(null)} title="精算する">
         <ActionForm action={cashout} className="flex flex-col gap-3">
           <label className="flex items-center gap-3 text-sm text-sub">
-            玉
+            コイン
             <input key={balls} name="balls" type="number" min={1} max={balls} defaultValue={balls || 1} className="h-12 flex-1 rounded-m bg-fill px-3.5 text-[15px] text-ink outline-none" />
           </label>
-          <p className="fnote">1玉で {cfg.rateOut}pt にもどします。</p>
+          <p className="fnote">1コインを {cfg.rateOut}pt にもどします。</p>
           <button type="submit" className="btn-big">
             精算する
           </button>
         </ActionForm>
+      </Sheet>
+      <Sheet open={first !== null} onClose={() => setFirst(null)} title={`はじめての ${formatNum(first ?? 1000)}コイン`}>
+        <div className="pb-1 text-center">
+          <p className="text-[13px] leading-relaxed text-sub">
+            遊び場へようこそ。
+            <br />
+            遊んで、景品交換所で「はじめての一枚」と交換すると、クエスト達成で <b className="text-ink">+700pt</b>
+          </p>
+          <button
+            type="button"
+            className="btn-big mt-5"
+            onClick={async () => {
+              await firstCoins(true);
+              setFirst(null);
+            }}
+          >
+            もらう
+          </button>
+        </div>
       </Sheet>
     </div>
   );

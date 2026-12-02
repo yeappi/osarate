@@ -321,3 +321,7 @@ export type ReportRow = {
 };
 export const useReports = (enabled: boolean) =>
   useQuery(enabled ? "admin:reports" : null, async () => must(await sb().rpc("oshi_admin_reports")) as ReportRow[]);
+
+/** 本物のメールを登録ずみか（ID登録の人は、景品交換のクエストのために登録する） */
+export const useMailStatus = (enabled: boolean) =>
+  useQuery(enabled ? "mailstatus" : null, async () => must(await sb().rpc("oshi_my_mail_status")) as { has_email: boolean });

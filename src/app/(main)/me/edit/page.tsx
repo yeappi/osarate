@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
 import { StickerView } from "@/components/StickerView";
 import { Confirm, Seg } from "@/components/ui";
-import { setFavBooks, setFavorites, signOut, updateProfile } from "@/client/mutations";
-import { useBooks, useMe, useSetting, useShowcase, useStickers } from "@/client/queries";
+import { linkEmail, setFavBooks, setFavorites, signOut, updateProfile } from "@/client/mutations";
+import { useBooks, useMailStatus, useMe, useSetting, useShowcase, useStickers } from "@/client/queries";
 import { AvatarPicker } from "@/features/profile/AvatarPicker";
 import { BgEditor } from "@/features/profile/BgEditor";
 
@@ -26,6 +26,11 @@ export default function EditProfilePage() {
   const [tab, setTab] = useState<Tab>("board");
   const [top3, setTop3] = useState<Set<string> | null>(null);
   const [logout, setLogout] = useState(false);
+  const mail = useMailStatus(!!me.data?.profile);
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "board" || t === "top3" || t === "profile" || t === "account") setTab(t);
+  }, []);
 
   const p = me.data?.profile;
   if (!p || !opened.data || !books.data || !showcase.data) {
@@ -158,6 +163,23 @@ export default function EditProfilePage() {
           <div className="border-b border-line py-3.5">
             <span className="block text-xs text-ink-3">ID</span>
             <span className="text-[15px]">@{p.handle}</span>
+          </div>
+          <div className="border-b border-line py-3.5">
+            <span className="block text-xs text-ink-3">メールアドレス</span>
+            {mail.data?.has_email ? (
+              <span className="text-[15px]">登録ずみ</span>
+            ) : (
+              <>
+                <span className="text-[15px] text-ink-3">未登録</span>
+                <p className="mt-1 text-[12px] leading-relaxed text-sub">登録すると、パスワードを忘れても戻せます。遊び場の景品交換のクエストにも要ります。</p>
+                <ActionForm action={linkEmail} className="mt-3 flex flex-col gap-2.5">
+                  <input name="email" type="email" required placeholder="you@example.com" className="h-12 rounded-m bg-fill px-3.5 text-[15px] outline-none" autoComplete="email" />
+                  <button type="submit" className="btn-big">
+                    確認メールを送る
+                  </button>
+                </ActionForm>
+              </>
+            )}
           </div>
           <button type="button" className="mt-8 h-12 w-full rounded-m bg-fill text-sm font-semibold text-accent-ink" onClick={() => setLogout(true)}>
             ログアウト

@@ -256,3 +256,15 @@ export const report: FormAction = (fd) =>
 
 export const adminResolveReport: FormAction = (fd) =>
   rpc("oshi_admin_resolve_report", { p_id: n(fd, "id"), p_clear_message: b(fd, "clear") }, () => "対応済みにしました");
+
+// ---------------------------------------------------------------- メールの登録（ID登録の人が、あとから本物のメールを付ける）
+
+/** 確認メールのリンクを押すと登録が終わる（SPEC §3。景品交換のクエストに要る） */
+export const linkEmail: FormAction = async (fd) => {
+  const email = s(fd, "email");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: "メールアドレスをたしかめてください" };
+  const { error } = await sb().auth.updateUser({ email }, { emailRedirectTo: `${window.location.origin}/auth/confirm` });
+  if (error) return { ok: false, message: error.status === 429 ? "メールの送信が混み合っています。しばらく待ってから送ってください" : "送れませんでした。メールアドレスをたしかめて、もう一度送ってください" };
+  invalidateAll();
+  return { ok: true, message: `${email} に確認メールを送りました。メールのボタンを押すと、登録が終わります` };
+};
