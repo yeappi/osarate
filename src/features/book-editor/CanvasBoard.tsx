@@ -14,10 +14,12 @@ type Props = {
   onCanvasTap?: (x: number, y: number) => void;
   onItemTap?: (stickerId: string) => void;
   className?: string;
+  /** ページの地の色（シール帳の種類ごと）。なければ紙の白 */
+  pageColor?: string;
 };
 
 /** シール帳のページ・プロフィール背景で共通のキャンバス表示。後に貼ったものが上 */
-export function CanvasBoard({ canvas, items, displayWidth = 320, selectedId, onCanvasTap, onItemTap, className }: Props) {
+export function CanvasBoard({ canvas, items, displayWidth = 320, selectedId, onCanvasTap, onItemTap, className, pageColor }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const scale = displayWidth / canvas.w;
   const rendered = { w: displayWidth, h: canvas.h * scale };
@@ -25,8 +27,8 @@ export function CanvasBoard({ canvas, items, displayWidth = 320, selectedId, onC
   return (
     <div
       ref={ref}
-      className={`paper relative overflow-hidden rounded-[10px_22px_22px_10px] shadow-[0_1px_0_var(--t-line),0_14px_34px_rgba(60,40,20,0.12),inset_8px_0_0_var(--t-muted)] ${className ?? ""}`}
-      style={{ width: rendered.w, height: rendered.h }}
+      className={`relative overflow-hidden rounded-[3px_8px_8px_3px] shadow-[inset_8px_0_0_rgba(0,0,0,0.06),0_14px_34px_rgba(43,39,34,0.14)] ${className ?? ""}`}
+      style={{ width: rendered.w, height: rendered.h, background: pageColor ?? "#fbf8f1" }}
       onClick={(e) => {
         if (!onCanvasTap || !ref.current) return;
         const r = ref.current.getBoundingClientRect();
@@ -41,7 +43,7 @@ export function CanvasBoard({ canvas, items, displayWidth = 320, selectedId, onC
         <button
           type="button"
           key={it.sticker_id}
-          className={`absolute rounded-xl ${selectedId === it.sticker_id ? "outline-2 outline-offset-4 outline-dashed outline-accent" : ""}`}
+          className={`absolute rounded-xl [filter:var(--t-sticker-shadow)] ${selectedId === it.sticker_id ? "outline-2 outline-offset-4 outline-dashed outline-ink" : ""}`}
           style={{ left: it.x * scale, top: it.y * scale }}
           onClick={(e) => {
             if (!onItemTap) return;

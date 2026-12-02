@@ -1,15 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
-import { presentBook, toggleBookLike } from "@/client/mutations";
 import { ShareButton } from "@/components/ShareButton";
+import { Empty, Sheet } from "@/components/ui";
+import { presentBook, toggleBookLike } from "@/client/mutations";
 import { RecipientFields } from "@/features/gift/RecipientFields";
 import { useBook, useBookLikes, useMe, useStorage } from "@/client/queries";
 import { BookEditor } from "@/features/book-editor/BookEditor";
 
+// シール帳の地の色（種類の theme ごと）
+const PAGE_COLOR: Record<string, string> = { kraft: "#e6d5b8", midnight: "#2b2f4a", rose: "#f2d0d4" };
+
+// シール帳（画面案 B01・B02）
 export default function BookPage() {
   const { id } = useParams<{ id: string }>();
   const book = useBook(id);
@@ -17,35 +22,41 @@ export default function BookPage() {
   const editable = !!book.data && me.data?.userId === book.data.book.owner_id;
   const storage = useStorage(editable ? me.data!.userId : null);
   const likes = useBookLikes(id, me.data?.userId ?? null);
+  const [present, setPresent] = useState(false);
 
   if (book.data === undefined) return <Loading error={book.error} />;
-  if (book.data === null) return <p className="text-sm">シール帳が見つかりません</p>;
+  if (book.data === null) return <Empty title="シール帳が見つかりません" body="プレゼントされたか、なくなった可能性があります。" />;
   const { book: b, items } = book.data;
 
   return (
     <div>
-      <p className="text-sm">
-        <Link href={editable ? "/stickers" : "/search"} className="link">← 戻る</Link>
-      </p>
-      <h1 className="h2">
-        {b.type.name} <span className="text-xs font-normal">No.{b.serial_no}</span>
-      </h1>
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2">
+        <b className="figure mr-auto truncate text-lg">
+          {b.type.name}
+          <span className="ml-1.5 font-sans text-xs font-normal text-ink-3">No.{b.serial_no}</span>
+        </b>
         <button
           type="button"
-          className={`chip ${likes.data?.liked ? "text-accent-ink" : "text-sub"}`}
+          className={`btn-pill ${likes.data?.liked ? "text-accent-ink" : "text-sub"}`}
           disabled={editable || !me.data?.userId}
           onClick={() => void toggleBookLike(b.id)}
           aria-label="いいね"
         >
-          {likes.data?.liked ? "♥" : "♡"} <span className="num">{likes.data?.count ?? 0}</span>
+          {likes.data?.liked ? "♥" : "♡"} {likes.data?.count ?? 0}
         </button>
-        <ShareButton path={`/stickers/books/${b.id}`} title={`${b.type.name}｜推されーと`} className="chip text-sub" />
+        <ShareButton path={`/stickers/books/${b.id}`} title={`${b.type.name}｜推されーと`} className="btn-pill" />
+        {editable && (
+          <button type="button" className="btn-pill" onClick={() => setPresent(true)} aria-label="その他">
+            …
+          </button>
+        )}
       </div>
       <BookEditor
         bookId={b.id}
+        bookName={b.type.name}
         pageCount={b.type.page_count}
         canvas={{ w: b.type.page_w, h: b.type.page_h }}
+        pageColor={PAGE_COLOR[b.type.theme]}
         items={items}
         editable={editable}
         storage={(storage.data ?? []).map((s) => ({
@@ -56,16 +67,16 @@ export default function BookPage() {
           h: s.type.height,
         }))}
       />
-      {editable && (
-        <details className="mt-6 text-sm">
-          <summary className="link cursor-pointer text-xs">このシール帳をプレゼントする</summary>
-          <p className="my-2 text-xs text-sub">貼ってあるシールは先に剥がしてください。プレゼントすると手元からなくなります。</p>
-          <ActionForm action={presentBook} submitLabel="プレゼント" confirm="このシール帳をプレゼントしますか？">
-            <input type="hidden" name="bookId" value={b.id} />
-            <RecipientFields />
-          </ActionForm>
-        </details>
-      )}
+      <Sheet open={present} onClose={() => setPresent(false)} title="このシール帳をプレゼント">
+        <ActionForm action={presentBook} className="flex flex-col gap-3" onDone={(r) => r?.ok && setTimeout(() => setPresent(false), 1200)}>
+          <input type="hidden" name="bookId" value={b.id} />
+          <p className="fnote">貼ってあるシールは先にはがしてください。プレゼントすると手元からなくなります。</p>
+          <RecipientFields />
+          <button type="submit" className="btn-big">
+            プレゼントする
+          </button>
+        </ActionForm>
+      </Sheet>
     </div>
   );
 }
