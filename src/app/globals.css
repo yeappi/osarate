@@ -138,3 +138,34 @@ body {
     background-size: 16px 16px;
   }
 }
+
+/* ログイン・新規登録・再設定（画面案 A01・A03・A05）。(auth)/layout の .auth の中だけ */
+.auth .input {
+  height: 48px;
+  border: 0;
+  border-radius: var(--t-radius-m);
+  background: var(--t-fill);
+  padding: 0 14px;
+  font-size: 15px;
+}
+.auth form .btn {
+  width: 100%;
+  height: 52px;
+  border: 0;
+  border-radius: var(--t-radius-l);
+  background: var(--t-primary);
+  color: var(--t-on-primary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.auth .h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-figure);
+  font-size: 22px;
+  font-weight: 600;
+}
+.auth .link {
+  color: var(--t-ink);
+  font-weight: 600;
+}
