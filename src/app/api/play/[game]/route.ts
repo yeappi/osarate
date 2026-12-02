@@ -1,3 +1,4 @@
+// 本番の環境変数 SUPABASE_SERVICE_ROLE_KEY が要る（ない間は「準備中」を返す）
 import { NextResponse } from "next/server";
 import { toUserMessage } from "@/domain/errors";
 import { drawRace, runRace, type CatsState } from "@/minigame/engine/cats";
