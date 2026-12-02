@@ -82,7 +82,24 @@ export function PachiPage() {
                     今日 {formatNum(m.spins)}回転・当たり {formatNum(m.hits)}・大当たり {m.big_hits}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
-                    {(
+                    {[1, cfg.max].map((n) => (
+                      <ActionForm key={n} action={spin} className="flex flex-col items-start gap-1">
+                        <input type="hidden" name="machine" value={m.id} />
+                        <input type="hidden" name="spins" value={n} />
+                        <button type="submit" className={n === 1 ? "btn-pill" : "btn-pill bg-primary text-on-primary"} disabled={balls < cfg.cost * n}>
+                          {n}回転
+                        </button>
+                      </ActionForm>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-6">
+            <h2 className="figure mb-1 text-lg">ほかの遊び</h2>
+            <ul>
+              {(
                 [
                   ["cats", "猫競馬", "猫に賭けて走らせる"],
                   ["scratch", "スクラッチ", "削って、同じ絵が3つで当たり"],
