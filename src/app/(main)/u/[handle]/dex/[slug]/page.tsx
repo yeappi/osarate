@@ -28,12 +28,19 @@ export default function UserDexPage() {
 
   return (
     <div>
-      <p className="text-sm">
-        <Link href={`/u/${p.handle}`} className="link">← {p.display_name}</Link>
+      <p className="mb-2 text-[13px] text-sub">
+        <Link href={`/u/${p.handle}`} className="font-semibold text-ink">
+          {p.display_name}
+        </Link>{" "}
+        の図鑑。持っていないシールを選んで贈れます。
       </p>
-      <nav className="my-3 flex gap-2">
+      <nav className="-mx-5 mb-4 flex gap-6 border-b border-line px-5" aria-label="図鑑の切り替え">
         {DEXES.map((d) => (
-          <Link key={d.slug} href={`/u/${p.handle}/dex/${d.slug}`} className={d.slug === slug ? "btn-primary min-h-9" : "btn"}>
+          <Link
+            key={d.slug}
+            href={`/u/${p.handle}/dex/${d.slug}`}
+            className={`relative py-2.5 text-sm ${d.slug === slug ? "font-semibold text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded after:bg-primary" : "text-ink-3"}`}
+          >
             {d.name}
           </Link>
         ))}
@@ -42,16 +49,8 @@ export default function UserDexPage() {
         <Loading error={entries.error} />
       ) : (
         <>
-          <h1 className="font-round text-xl font-bold">
-            {p.display_name} の図鑑：{dex.name}（{entries.data.filter((e) => e.owned).length} / {entries.data.length}）
-          </h1>
           <DexProgress owned={entries.data.filter((e) => e.owned).length} total={entries.data.length} />
-          <div className="h-3" />
-          {me.data?.userId ? (
-            <DexGrid entries={entries.data} mode="gift" giftToHandle={p.handle} />
-          ) : (
-            <DexGrid entries={entries.data} mode="view" />
-          )}
+          {me.data?.userId ? <DexGrid entries={entries.data} mode="gift" giftToHandle={p.handle} /> : <DexGrid entries={entries.data} mode="view" />}
         </>
       )}
     </div>
