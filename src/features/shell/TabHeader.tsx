@@ -25,6 +25,8 @@ const SUB: [RegExp, string, string][] = [
   [/^\/stickers\/books\//, "シール帳", "/stickers"],
   [/^\/me\/edit/, "名刺をととのえる", "/me"],
   [/^\/admin/, "運営", "/me"],
+  [/^\/u\/[^/]+\/dex\//, "図鑑", "/search"],
+  [/^\/u\/[^/]+\/?$/, "", "/search"],
 ];
 
 export function TabHeader({ wallet }: { wallet: Wallet }) {
@@ -32,7 +34,7 @@ export function TabHeader({ wallet }: { wallet: Wallet }) {
   const [bonus, setBonus] = useState(false);
   const tab = TABS.find(([r]) => r.test(path));
   const sub = SUB.find(([r]) => r.test(path));
-  const isCard = /^\/me\/?$/.test(path);
+  const isCard = /^\/(me|u\/[^/]+)\/?$/.test(path);
   const title = tab?.[1] ?? sub?.[1] ?? "";
 
   return (
