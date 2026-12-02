@@ -71,3 +71,37 @@ describe("釣り堀", () => {
     if (c.bite) expect(hook(c.next, -50, rng).ok).toBe(false);
   });
 });
+
+// ---- パチンコ（海の話 99）・スロット（マイジャグルⅥ）。pachilife から移した数値が変わっていないか
+import { UMI99, drawMachine, spinNormal } from "./pachinko";
+import { MYJUG, drawSlot, playSlot, slotRates } from "./slot";
+
+describe("パチンコ・スロット", () => {
+  it("海の話99：通常1回転あたりの払い出しの期待値が evPerSpin（15.5玉）に近い", () => {
+    const rng = seededRng(11);
+    let st = drawMachine(1), spins = 0, pay = 0;
+    while (spins < 1_500_000) {
+      const r = spinNormal(st, 1000, rng);
+      spins += r.used;
+      pay += r.payout;
+      st = r.next;
+    }
+    expect(Math.abs(pay / spins - UMI99.evPerSpin)).toBeLessThan(0.35);
+  });
+
+  it("マイジャグルⅥ：設定1〜6の機械割（解析）が pachilife と同じ", () => {
+    expect(slotRates(MYJUG).map((x) => Math.round(x * 1000) / 10)).toEqual([96.7, 97.5, 98.8, 102.8, 105.7, 109.2]);
+  });
+
+  it("マイジャグルⅥ：遊んだ結果が解析の機械割に近い（設定6）", () => {
+    const rng = seededRng(5);
+    let st = drawSlot(1), IN = 0, OUT = 0;
+    for (let i = 0; i < 600_000; i++) {
+      const r = playSlot(st, 6, rng);
+      IN += r.stake;
+      OUT += r.payout;
+      st = r.next;
+    }
+    expect(Math.abs(OUT / IN - slotRates()[5])).toBeLessThan(0.01);
+  });
+});

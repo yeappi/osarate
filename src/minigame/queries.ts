@@ -40,7 +40,7 @@ export type PlayUnits<P> = { today: string; used: number; cap: number | null; un
 export type CatsPublic = { cats: { name: string; odds: number; mood: string }[] };
 export type ScratchPublic = { kind: string; price: number };
 
-export function usePlayUnits<P>(game: "cats" | "scratch" | "pond") {
+export function usePlayUnits<P>(game: "cats" | "scratch" | "pond" | "pachinko" | "slot") {
   return useQuery(`play:${game}`, async () => {
     const { data, error } = await sb().rpc("oshi_play_units", { p_game: game });
     if (error) throw new Error("準備中です");

@@ -5,6 +5,8 @@ import { drawRace, runRace, type CatsState } from "@/minigame/engine/cats";
 import { cryptoRng } from "@/minigame/engine/rng";
 import { FISH, TIERS, basketCasts, cast, drawPond, hook, type PondState } from "@/minigame/engine/pond";
 import { drawTicket, playTicket, type ScratchState } from "@/minigame/engine/scratch";
+import { drawMachine, spinCost, spinNormal, type PachiState } from "@/minigame/engine/pachinko";
+import { drawSlot, playSlot, type SlotState } from "@/minigame/engine/slot";
 import { DEFAULT_RTP, DEFAULT_WEIGHTS, drawSetting, rtpOf } from "@/minigame/engine/settings";
 import { createSupabaseAdmin } from "@/server/supabase/admin";
 import { createSupabaseServer } from "@/server/supabase/server";
@@ -14,7 +16,9 @@ import { createSupabaseServer } from "@/server/supabase/server";
  * 1. 本人をセッションで確認 2. 台の状態を読む（Service Role・user_id を本人に固定）3. 入力を確認
  * 4. エンジンで計算 5. _oshi_play_settle で精算（返すのは DB が保存した結果。再送なら前回の結果）
  */
-const GAMES = ["cats", "scratch", "pond"] as const;
+const GAMES = ["cats", "scratch", "pond", "pachinko", "slot"] as const;
+// パチンコは1回のリクエストで最大何回転まわすか（当たったらそこで止まる）
+const MAX_SPINS = 30;
 type Game = (typeof GAMES)[number];
 const fail = (status: number, message: string) => NextResponse.json({ ok: false, message }, { status });
 
@@ -26,7 +30,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ game: string }
   const user = (await (await createSupabaseServer()).auth.getUser()).data.user;
   if (!user) return fail(401, "ログインしてください");
   const body = (await req.json().catch(() => null)) as {
-    action?: string; requestId?: string; slot?: number; pick?: number; bet?: number; spot?: number; depth?: number; offset?: number | null;
+    action?: string; requestId?: string; slot?: number; pick?: number; bet?: number; spot?: number; depth?: number; offset?: number | null; spins?: number;
   } | null;
   if (!body?.requestId || !/^[0-9a-f-]{36}$/i.test(body.requestId)) return fail(400, "やり直してください");
 
@@ -41,9 +45,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ game: string }
   const rng = cryptoRng();
   const baitPrice = Number(settings.pond_bait_price ?? 250);
   const now = Date.now();
-  type State = CatsState | ScratchState | PondState;
+  type State = CatsState | ScratchState | PondState | PachiState | SlotState;
   const draw = (setting: number, slot: number): State =>
-    game === "cats" ? drawRace(rtpOf(setting, rtpTable), rng) : game === "scratch" ? drawTicket(price, rng) : drawPond(slot, now);
+    game === "cats"
+      ? drawRace(rtpOf(setting, rtpTable), rng)
+      : game === "scratch"
+        ? drawTicket(price, rng)
+        : game === "pachinko"
+          ? drawMachine(slot)
+          : game === "slot"
+            ? drawSlot(slot)
+            : drawPond(slot, now);
 
   if (body.action === "refresh") {
     const units = [1, 2, 3].map((slot) => {
@@ -54,7 +66,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ game: string }
     return r.error ? fail(400, toUserMessage(r.error.message)) : NextResponse.json({ ok: true });
   }
 
-  if (!["play", "bait", "cast", "hook"].includes(body.action ?? "")) return fail(400, "やり直してください");
+  if (!["play", "spin", "bait", "cast", "hook"].includes(body.action ?? "")) return fail(400, "やり直してください");
   const slot = Number(body.slot);
   if (![1, 2, 3].includes(slot)) return fail(400, "やり直してください");
   const unit = (
@@ -78,6 +90,22 @@ export async function POST(req: Request, ctx: { params: Promise<{ game: string }
     payout = r.payout;
     nextState = draw(unit.setting, slot); // 遊んだら同じ設定で次のレースに替える
     result = { game, slot, pick, bet, order: r.order, winner: r.winner, odds: st.public.cats[pick].odds, cats: st.public.cats.map((c) => c.name) };
+  } else if (game === "pachinko") {
+    // 通常時を最大 n 回転。1回転の値段は台の設定（＝釘）で決まる。当たったらそこで止めて、当たりの消化まで済ませる
+    const n = Math.min(MAX_SPINS, Math.max(1, Math.floor(Number(body.spins) || 1)));
+    const r = spinNormal(unit.state as PachiState, n, rng);
+    stake = Math.round(r.used * spinCost(rtp));
+    payout = r.payout;
+    used = r.used;
+    nextState = r.next;
+    result = { game, slot, used: r.used, sinceHit: r.next.public.sinceHit, yutime: r.yutime, hits: r.chain?.hits ?? [], total: r.payout, chainSpins: r.chain?.spins ?? 0 };
+  } else if (game === "slot") {
+    // 1ゲーム。ボーナスなら揃えるところと消化まで（設定はそのまま機械割の段階）
+    const r = playSlot(unit.state as SlotState, unit.setting, rng);
+    stake = r.stake;
+    payout = r.payout;
+    nextState = r.next;
+    result = { game, slot, role: r.role, small: r.small, bonus: r.bonus, align: r.align, payout: r.payout, stake: r.stake, games: r.next.public.games, big: r.next.public.big, reg: r.next.public.reg };
   } else if (game === "scratch") {
     const r = playTicket(unit.state as ScratchState, rtp, rng);
     stake = (unit.state as ScratchState).public.price;

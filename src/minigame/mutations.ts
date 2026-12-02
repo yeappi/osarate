@@ -72,8 +72,8 @@ export async function firstCoins(claim: boolean): Promise<{ available: boolean; 
 
 /** 猫競馬・スクラッチ：サーバーの抽選を呼ぶ（POST /api/play/[game]）。結果は DB が保存したもの */
 export async function play(
-  game: "cats" | "scratch" | "pond",
-  body: { action: "refresh" | "play" | "bait" | "cast" | "hook"; slot?: number; pick?: number; bet?: number; spot?: number; depth?: number; offset?: number | null; requestId?: string },
+  game: "cats" | "scratch" | "pond" | "pachinko" | "slot",
+  body: { action: "refresh" | "play" | "spin" | "bait" | "cast" | "hook"; slot?: number; pick?: number; bet?: number; spot?: number; depth?: number; offset?: number | null; spins?: number; requestId?: string },
 ) {
   const res = await fetch(`/api/play/${game}`, {
     method: "POST",

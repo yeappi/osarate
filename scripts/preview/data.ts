@@ -46,6 +46,10 @@ export const UNITS = {
   cats: { today: "2026-12-02", used: 0, cap: 100, units: [1, 2, 3].map((s) => ({ slot: s, fresh: true, version: 0, public: { cats: ["ミケ", "クロ", "トラ", "シロ", "ハチ", "サバ"].map((name, i) => ({ name, odds: 1.8 + i * 1.3, mood: ["ごきげん", "ふつう", "ねむそう"][i % 3] })) } })) },
   scratch: { today: "2026-12-02", used: 0, cap: 400, units: ["ひまわり", "ほし", "はーと"].map((kind, i) => ({ slot: i + 1, fresh: true, version: 0, public: { kind, price: 100 } })) },
 };
+Object.assign(UNITS, {
+  pachinko: { today: "2026-12-02", used: 187, cap: 8000, units: [1, 2, 3].map((s) => ({ slot: s, fresh: true, version: 0, public: { name: `${s}番台`, model: "海の話 99", sinceHit: 82, hitsToday: 0 } })) },
+  slot: { today: "2026-12-02", used: 0, cap: 8000, units: [1, 2, 3].map((s) => ({ slot: s, fresh: true, version: 0, public: { name: `${s + 3}番台`, model: "マイジャグルⅥ", games: 120, big: 1, reg: 0, sinceBonus: 38 } })) },
+});
 export const MACHINES = [1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `${id}番台`, spins: 0, hits: 0, big_hits: 0, max_payout: 0 }));
 export const PRIZES = [
   ["はじめての一枚", "/stickers/fresh_fr_wave.png", 1000, 1, "common"], ["LUCKY!", "/stickers/pop_pop_lucky.png", 8000, null, "common"], ["ゲームメダル", "/stickers/pop_pop_medal.png", 12000, null, "rare"],

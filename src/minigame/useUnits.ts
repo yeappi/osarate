@@ -5,7 +5,7 @@ import { play } from "./mutations";
 import { usePlayUnits } from "./queries";
 
 /** 自分専用の池・レース・券。まだない・日付が変わったら引き直す（自動は1日1回まで、あとは retry） */
-export function useUnits<P>(game: "cats" | "scratch" | "pond") {
+export function useUnits<P>(game: "cats" | "scratch" | "pond" | "pachinko" | "slot") {
   const q = usePlayUnits<P>(game);
   const [tried, setTried] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);

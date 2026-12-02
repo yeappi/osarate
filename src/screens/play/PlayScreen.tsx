@@ -6,17 +6,18 @@ import { useMe } from "@/client/queries";
 import { formatNum } from "@/domain/format";
 import type { PondPublic } from "@/minigame/engine/pond";
 import { cashout, firstCoins, lend, play } from "@/minigame/mutations";
-import { useMachineBoard, useSpinConfig, type CatsPublic, type ScratchPublic } from "@/minigame/queries";
+import { useSpinConfig, type CatsPublic, type ScratchPublic } from "@/minigame/queries";
+import type { PachiPublic } from "@/minigame/engine/pachinko";
+import type { SlotPublic } from "@/minigame/engine/slot";
 import { useUnits } from "@/minigame/useUnits";
 import { Screen } from "@/shell/Screen";
-import { Button, Field, Icon, Loading, Note, Row, Sheet, useAction, useToast } from "@/ui";
+import { Button, Field, Icon, Note, Row, Sheet, useAction, useToast } from "@/ui";
 
-type Game = "pond" | "cats" | "scratch";
+type Game = "pond" | "cats" | "scratch" | "pachinko" | "slot";
 
 /** 遊び場（画面案 Y01・Y01f・Y01k）：持ちコイン、台・池・レース・券の一覧。押すとそれぞれの画面 */
 export function PlayScreen() {
   const me = useMe();
-  const board = useMachineBoard();
   const cfg = useSpinConfig();
   const balls = me.data?.wallet?.balls ?? 0;
   const [sheet, setSheet] = useState<"lend" | "cashout" | null>(null);
@@ -29,18 +30,8 @@ export function PlayScreen() {
     <Screen title="遊び場">
       <Wallet balls={balls} onLend={() => setSheet("lend")} onCashout={() => setSheet("cashout")} />
 
-      {!board.data ? (
-        <Loading error={board.error} />
-      ) : (
-        board.data.length > 0 && (
-          <>
-            <Group title="パチンコ・スロット" sub={`1回転 ${cfg.cost}コイン`} />
-            {board.data.map((m, i) => (
-              <Machine key={m.id} href={`/play/machine/${m.id}`} img={i >= board.data!.length / 2 ? "/machines/front_jug.png" : "/machines/front_umi.png"} name={m.name} action="打つ" />
-            ))}
-          </>
-        )
-      )}
+      <Units<PachiPublic> game="pachinko" title="海の話 99" sub="パチンコ・甘デジ・遊タイムつき" unit="回転" img="/machines/front_umi.png" action="打つ" label={(p) => p.name} />
+      <Units<SlotPublic> game="slot" title="マイジャグルⅥ" sub="スロット・設定あり" unit="G" img="/machines/front_jug.png" action="打つ" label={(p) => p.name} />
       <Units<PondPublic> game="pond" title="釣り堀" sub="自然物に投げて合わせる・根魚と回遊魚" unit="投" img="/machines/front_pond.svg" action="釣る" label={(p) => p.name} />
       <Units<CatsPublic> game="cats" title="猫競馬" sub="猫を選んで走らせる" unit="レース" img="/machines/front_cat.svg" action="走らせる" label={(_, s) => `第${s}レース`} />
       <Units<ScratchPublic> game="scratch" title="スクラッチ" sub="削って当たりを見る" unit="枚" img="/machines/front_scratch.svg" action="削る" label={(p) => `${p.kind}券`} />
@@ -124,7 +115,7 @@ function Machine({ href, img, name, action }: { href: string; img: string; name:
       href={href}
       className="first:border-t"
       // eslint-disable-next-line @next/next/no-img-element
-      lead={<img src={img} alt="" className="h-11 w-[33px] flex-none rounded-[3px] shadow-[0_3px_8px_rgba(43,39,34,.18)] [image-rendering:pixelated]" />}
+      lead={<img src={img} alt="" className={`h-11 w-[33px] flex-none rounded-[3px] shadow-[0_3px_8px_rgba(43,39,34,.18)] ${img.endsWith(".png") ? "[image-rendering:pixelated]" : ""}`} />}
       title={name}
       trail={
         <Button kind="secondary" size="sm" decor>

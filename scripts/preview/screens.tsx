@@ -17,6 +17,8 @@ import { GiveScreen } from "@/screens/gift/GiveScreen";
 import { LoginForm } from "@/screens/auth/AuthForms";
 import AuthLayout from "@/app/(auth)/layout";
 import { CatsScreen } from "@/screens/play/CatsScreen";
+import { PachinkoScreen } from "@/screens/play/PachinkoScreen";
+import { SlotScreen } from "@/screens/play/SlotScreen";
 
 const spin = { "minigame/queries:useMachineBoard": D.MACHINES, "minigame/queries:useSpinConfig": { cost: 4, max: 10, rateIn: 4, rateOut: 0.25 } };
 
@@ -54,4 +56,6 @@ export const SCREENS: Scene[] = [
     data: spin,
     node: () => <CatsScreen slot={1} />,
   },
+  { id: "Y02", mock: "Y02-play", path: "/play/pachinko/1", node: () => <PachinkoScreen slot={1} /> },
+  { id: "Y04", mock: "Y04-play-slot", path: "/play/slot/1", node: () => <SlotScreen slot={1} /> },
 ];
