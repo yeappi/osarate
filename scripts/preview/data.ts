@@ -1,0 +1,64 @@
+// 見本データ（デザインボードの画面案と同じ数字にそろえる）
+export const ME = {
+  userId: "u1",
+  profile: { user_id: "u1", handle: "yeappi", display_name: "やぴ", avatar_url: null, bio: "シールと喫茶店が好き。", charm_total: 12480, support_total: 36050 },
+  wallet: { points: 2480, balls: 3200, login_streak: 2, last_login_date: null, login_bonus_available: true, is_admin: false },
+};
+const st = (i: number, name: string, img: string, state: "sealed" | "opened" = "sealed") => ({
+  id: `s${i}`, type_id: i, owner_id: "u1", serial_no: 10 + i, state, gifted: false, acquired_at: "2026-12-01",
+  type: { id: i, name, image_path: img, width: 120, height: 120, rarity: "common", charm: 10, price: 100 },
+});
+export const SEALED = [st(1, "ふつうのパック", "/stickers/pop_pop_lucky.png"), st(2, "ふつうのパック", "/stickers/pop_pop_lucky.png"), st(3, "ふつうのパック", "/stickers/pop_pop_lucky.png")];
+export const BOOKS = [
+  { id: "b1", type_id: 1, owner_id: "u1", serial_no: 1, type: { id: 1, name: "クラフト", theme: "kraft", page_count: 4 } },
+  { id: "b2", type_id: 2, owner_id: "u1", serial_no: 2, type: { id: 2, name: "ミッドナイト", theme: "midnight", page_count: 4 } },
+  { id: "b3", type_id: 3, owner_id: "u1", serial_no: 3, type: { id: 3, name: "ローズ", theme: "rose", page_count: 4 } },
+];
+export const QUESTS = [
+  { code: "starter", title: "はじめのシールを選ぶ", points: 30, done: true, claimed: true },
+  { code: "open", title: "シールを開封する", points: 40, done: true, claimed: true },
+  { code: "place", title: "名刺のボードにシールを1枚はる", points: 100, done: false, claimed: false },
+  { code: "follow", title: "だれかをフォローする", points: 30, done: false, claimed: false },
+  { code: "exchange", title: "遊び場で景品と交換する", points: 700, done: false, claimed: false },
+];
+
+const lt = (id: number, name: string, img: string, price: number, extra: Record<string, unknown> = {}) => ({
+  id, venue: "shop", price, stock: null, sold_count: 0, per_user_limit: null, starts_at: null, ends_at: null,
+  sticker_type: { id, name, image_path: img, width: 120, height: 120, rarity: "rare", charm: 10, price }, book_type: null, ...extra,
+});
+const days = (n: number) => new Date(Date.now() + n * 86400000 - 3600000).toISOString();
+export const SHOP = [
+  lt(1, "黄金の孔雀", "/stickers/legend_peacock.webp", 45000, { stock: 50, sold_count: 32, ends_at: days(2) }),
+  lt(2, "ステンドグラスの月", "/stickers/legend_moon.webp", 24000, { ends_at: days(5) }),
+  lt(3, "タロット・月", "/stickers/dream_dd_tarot.png", 3200, { ends_at: days(9) }),
+  lt(4, "モータークラブ", "/stickers/dark_dk_emblem.png", 1800, { stock: 20, sold_count: 8 }),
+  lt(5, "地下の半券", "/stickers/dark_dk_ticket.png", 900, { ends_at: days(2) }),
+  lt(6, "サーフクラブ", "/stickers/fresh_fr_surf.png", 1500, { stock: 40, sold_count: 10 }),
+  lt(7, "ゲームメダル", "/stickers/pop_pop_medal.png", 600, { ends_at: days(14) }),
+];
+
+export const RANKING = [
+  ["mio_s", "みお", 58920], ["ren_k", "れん", 41300], ["yuzu", "ゆず", 27115], ["sora_09", "そら", 19540], ["haru_n", "はる", 12860],
+].map(([handle, display_name, value], i) => ({ user_id: `r${i}`, handle, display_name, avatar_url: null, rnk: i + 1, value }));
+
+export const UNITS = {
+  pond: { today: "2026-12-02", used: 0, cap: 8000, units: ["はるの池", "なつの池", "あきの池"].map((name, i) => ({ slot: i + 1, fresh: true, version: 0, public: { name, bait: 0, busy: false, t0: 0, wary: [], pending: null } })) },
+  cats: { today: "2026-12-02", used: 0, cap: 100, units: [1, 2, 3].map((s) => ({ slot: s, fresh: true, version: 0, public: { cats: [] } })) },
+  scratch: { today: "2026-12-02", used: 0, cap: 400, units: ["ひまわり", "ほし", "はーと"].map((kind, i) => ({ slot: i + 1, fresh: true, version: 0, public: { kind, price: 100 } })) },
+};
+export const MACHINES = [1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `${id}番台`, spins: 0, hits: 0, big_hits: 0, max_payout: 0 }));
+export const PRIZES = [
+  ["はじめての一枚", "/stickers/fresh_fr_wave.png", 1000, 1, "common"], ["LUCKY!", "/stickers/pop_pop_lucky.png", 8000, null, "common"], ["ゲームメダル", "/stickers/pop_pop_medal.png", 12000, null, "rare"],
+  ["はじまりの灯り", "/stickers/legend_chandelier.webp", 30000, null, "common"], ["モータークラブ", "/stickers/dark_dk_emblem.png", 60000, null, "rare"], ["ステンドグラスの月", "/stickers/legend_moon.webp", 150000, null, "legend"],
+].map(([name, img, price, lim, rarity], i) => ({ id: 100 + i, venue: "prize", price, stock: null, sold_count: 0, per_user_limit: lim, starts_at: null, ends_at: null,
+  sticker_type: { id: 100 + i, name, image_path: img, width: 120, height: 120, rarity, charm: 10, price }, book_type: null }));
+
+const bg = (id: string, img: string, x: number, y: number, w: number) => ({ sticker_id: id, name: id, image_path: img, w, h: w, x, y });
+export const SHOWCASE = {
+  favorites: [],
+  background: [
+    bg("crown", "/stickers/legend_crown.webp", 20, 66, 132), bg("tarot", "/stickers/dream_dd_tarot.png", 284, 78, 72),
+    bg("perfume", "/stickers/legend_perfume.webp", 34, 566, 58), bg("surf", "/stickers/fresh_fr_surf.png", 270, 572, 92),
+    bg("medal", "/stickers/pop_pop_medal.png", 118, 620, 54), bg("wave", "/stickers/fresh_fr_wave.png", 196, 660, 64),
+  ],
+};

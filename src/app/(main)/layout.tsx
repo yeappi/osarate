@@ -49,11 +49,15 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   if (!me.data?.profile || !me.data.wallet) return <Loading error={me.error} />;
   const w = me.data.wallet;
 
+  const isCard = /^\/(me|u\/[^/]+)\/?$/.test(pathname);
+  // 画面案の枠（.app）。見た目は src/app/oshi.css（画面案のCSSそのまま）と oshi-app.css（スマホ向けの直し）
   return (
-    <div className="mx-auto min-h-screen max-w-md pb-24">
-      <TabHeader wallet={w} />
-      <main className="px-5 pb-6 pt-1">{children}</main>
-      <BottomNav me={{ name: me.data.profile.display_name, avatarUrl: me.data.profile.avatar_url }} badge={(sealed.data?.length ?? 0) + (unread.data ?? 0)} />
+    <div className="mk">
+      <div className="app live">
+        <TabHeader wallet={w} />
+        {isCard ? children : <div className="scroll">{children}</div>}
+        <BottomNav me={{ name: me.data.profile.display_name, avatarUrl: me.data.profile.avatar_url }} badge={(sealed.data?.length ?? 0) + (unread.data ?? 0)} />
+      </div>
     </div>
   );
 }

@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { stickerImageUrl } from "@/components/StickerView";
 
 // シールタブ・バッグ・保管で使う小さな部品（画面案 N01 / N02 / N05）
 
 // パックの色は種類から決める（画像がない未開封のシールの表紙）
 const PACK = ["#8a7a63", "#56667d", "#a9847a", "#6f8a7a", "#7a6f8f", "#9a7f5f"];
 export const packColor = (typeId: number) => PACK[typeId % PACK.length];
+
+// シール帳の表紙の色（画面案 .book .cover）。theme 列で決め、ないときは並び順
+const BOOK: Record<string, string> = { kraft: "#d9c7a8", midnight: "#20263a", rose: "#ead5d5" };
+const BOOK_FALLBACK = ["#d9c7a8", "#20263a", "#ead5d5", "#c9d6cf", "#56667d"];
+export const bookColor = (theme: string | undefined, i: number) => (theme && BOOK[theme]) || BOOK_FALLBACK[i % BOOK_FALLBACK.length];
 
 export function SectionHead({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
@@ -20,17 +26,13 @@ export function SectionHead({ title, right }: { title: string; right?: React.Rea
 // バッグ・ギフト・保管の切り替え（画面案 .seg を、画面をまたぐリンクで）
 export function BagTabs({ active, sealed, gifts, stock }: { active: "sealed" | "gifts" | "stock"; sealed?: number; gifts?: number; stock?: number }) {
   const tab = (key: typeof active, href: string, label: string, n?: number) => (
-    <Link
-      href={href}
-      aria-current={active === key ? "page" : undefined}
-      className={`relative py-2.5 text-sm ${active === key ? "font-semibold text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded after:bg-primary" : "text-ink-3"}`}
-    >
+    <Link href={href} className={active === key ? "on" : undefined} aria-current={active === key ? "page" : undefined}>
       {label}
-      {n !== undefined && <small className="ml-1 font-num text-xs">{n}</small>}
+      {!!n && <small>{n}</small>}
     </Link>
   );
   return (
-    <nav className="-mx-5 mb-4 flex gap-6 border-b border-line px-5" aria-label="バッグの種類">
+    <nav className="seg" aria-label="バッグの種類">
       {tab("sealed", "/bag", "未開封", sealed)}
       {tab("gifts", "/gifts", "ギフト", gifts)}
       {tab("stock", "/stickers/storage", "保管", stock)}
@@ -38,14 +40,31 @@ export function BagTabs({ active, sealed, gifts, stock }: { active: "sealed" | "
   );
 }
 
-// 未開封のパック（表紙）
+// 未開封のパック（画面案 .pack .p）。表紙の字は名前の1文字目
 export function PackCover({ typeId, name, big = false }: { typeId: number; name: string; big?: boolean }) {
   return (
-    <div
-      className="relative grid aspect-[3/4] place-items-center overflow-hidden rounded-s shadow-[0_6px_14px_rgba(43,39,34,0.12)] before:absolute before:inset-x-0 before:top-0 before:h-3 before:bg-[repeating-linear-gradient(90deg,rgba(0,0,0,0.08)_0_3px,transparent_3px_6px)]"
-      style={{ background: packColor(typeId) }}
-    >
-      <span className={`figure text-white/90 ${big ? "text-5xl" : "text-[22px]"}`}>{name.slice(0, 1)}</span>
+    <div className="p" style={{ background: packColor(typeId) }}>
+      <span style={big ? { fontSize: 48 } : undefined}>{name.slice(0, 1)}</span>
     </div>
+  );
+}
+
+// シールの絵（画面案の <img>）。画像がないものは名前の丸で代用
+export function Art({ name, path, style }: { name: string; path: string | null | undefined; style?: React.CSSProperties }) {
+  const url = stickerImageUrl(path ?? null);
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <img src={url} alt={name} style={style} /> : <span className="art-fallback">{name}</span>;
+}
+
+// 画面案の .seg（下線のタブ）を、画面の中の切り替えに使う
+export function SegTabs<T extends string>({ items, value, onChange, label }: { items: { value: T; label: React.ReactNode }[]; value: T; onChange: (v: T) => void; label?: string }) {
+  return (
+    <nav className="seg" aria-label={label ?? "切り替え"}>
+      {items.map((it) => (
+        <button key={it.value} type="button" className={value === it.value ? "on" : undefined} onClick={() => onChange(it.value)} aria-pressed={value === it.value}>
+          {it.label}
+        </button>
+      ))}
+    </nav>
   );
 }

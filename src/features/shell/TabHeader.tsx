@@ -14,10 +14,11 @@ import { NavIcon } from "./icons";
 const TABS: [RegExp, string][] = [
   [/^\/search/, "探す"],
   [/^\/shop/, "SHOP"],
-  [/^\/play/, "遊び場"],
+  [/^\/play\/?$/, "遊び場"],
   [/^\/stickers\/?$/, "シール"],
 ];
 const SUB: [RegExp, string, string][] = [
+  [/^\/play\/prizes/, "景品交換所", "/play"],
   [/^\/bag/, "バッグ", "/stickers"],
   [/^\/stickers\/storage/, "保管", "/stickers"],
   [/^\/gifts/, "ギフト", "/stickers"],
@@ -37,49 +38,65 @@ export function TabHeader({ wallet }: { wallet: Wallet }) {
   const isCard = /^\/(me|u\/[^/]+)\/?$/.test(path);
   const title = tab?.[1] ?? sub?.[1] ?? "";
 
+  // 名刺の画面は、名刺の上に小さく重ねる（.hud）ので、ここでは出さない
+  if (isCard) return null;
+
   return (
     <>
-      <header
-        className={`sticky top-0 z-20 flex h-14 items-center gap-1 pr-2.5 ${sub ? "pl-1" : "pl-5"} ${isCard ? "bg-transparent" : "bg-bg/95 backdrop-blur"}`}
-      >
+      <header className={sub ? "tabbar back-l" : "tabbar"}>
         {sub && (
-          <Link href={sub[2]} aria-label="戻る" className="flex h-11 w-11 items-center justify-center opacity-80">
+          <Link href={sub[2]} className="icon-btn" aria-label="戻る">
             <NavIcon name="back" />
           </Link>
         )}
-        <h1 className={`figure mr-auto truncate ${sub ? "text-lg" : "text-[22px]"}`}>{title}</h1>
-        <span className="mr-1 text-[13px] text-sub">
-          <b className="figure mr-0.5 text-[15px] text-ink">{formatNum(wallet.points)}</b>pt
+        <h1>{title}</h1>
+        <span className="tools">
+          {/* 景品交換所はコインで払うので、コインを出す（画面案 Y03） */}
+          {/^\/play\/prizes/.test(path) ? (
+            <span className="bal">
+              <b>{formatNum(wallet.balls)}</b>コイン
+            </span>
+          ) : (
+            <span className="bal">
+              <b>{formatNum(wallet.points)}</b>pt
+            </span>
+          )}
+          {wallet.is_admin && !sub && (
+            <Link href="/admin" className="bal" style={{ fontSize: 11 }}>
+              運営
+            </Link>
+          )}
+          {!sub && (
+            <button type="button" className="icon-btn" onClick={() => setBonus(true)} aria-label={wallet.login_bonus_available ? "ログインボーナスを受け取る" : "ログインボーナス"}>
+              <NavIcon name="gift" />
+              {wallet.login_bonus_available && <span className="pip" />}
+            </button>
+          )}
         </span>
-        {wallet.is_admin && !sub && (
-          <Link href="/admin" className="px-2 text-[11px] text-ink-3">
-            運営
-          </Link>
-        )}
-        <button
-          type="button"
-          onClick={() => setBonus(true)}
-          aria-label={wallet.login_bonus_available ? "ログインボーナスを受け取る" : "ログインボーナス"}
-          className="relative flex h-11 w-11 items-center justify-center opacity-80"
-        >
-          <NavIcon name="gift" />
-          {wallet.login_bonus_available && <span className="absolute right-2.5 top-[11px] h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_0_2px_var(--t-bg)]" />}
-        </button>
       </header>
-      <Sheet open={bonus} onClose={() => setBonus(false)} title="ログインボーナス">
+      <BonusSheet open={bonus} onClose={() => setBonus(false)} wallet={wallet} />
+    </>
+  );
+}
+
+/** ログインボーナス（画面案 N04）。名刺の .hud からも開く */
+export function BonusSheet({ open, onClose, wallet }: { open: boolean; onClose: () => void; wallet: Wallet }) {
+  return (
+    <>
+      <Sheet open={open} onClose={onClose} title="ログインボーナス">
         <div className="pb-2 text-center">
           <p className="text-[13px] text-sub">
             {wallet.login_streak > 0 ? `${wallet.login_streak}日つづけて来ています。` : ""}
             {wallet.login_bonus_available ? "今日の分を受け取れます。" : "今日の分は受け取りずみです。つぎは、あした0時から。"}
           </p>
           {wallet.login_bonus_available ? (
-            <ActionForm action={claimLoginBonus} className="mt-5 flex flex-col items-stretch gap-2" onDone={(r) => r?.ok && setTimeout(() => setBonus(false), 900)}>
+            <ActionForm action={claimLoginBonus} className="mt-5 flex flex-col items-stretch gap-2" onDone={(r) => r?.ok && setTimeout(onClose, 900)}>
               <button type="submit" className="btn-big">
                 受け取る
               </button>
             </ActionForm>
           ) : (
-            <button type="button" className="btn-sub mt-5 w-full" onClick={() => setBonus(false)}>
+            <button type="button" className="btn-sub mt-5 w-full" onClick={onClose}>
               とじる
             </button>
           )}

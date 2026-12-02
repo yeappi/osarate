@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
 import { StickerView } from "@/components/StickerView";
-import { Confirm, Empty, Notice, Sheet } from "@/components/ui";
+import { Confirm, Notice, Sheet } from "@/components/ui";
 import { openSticker, sendGift } from "@/client/mutations";
 import { useBooks, useMe, useStickers, useStorage, useUnreadGifts } from "@/client/queries";
 import { RecipientFields, useToParam } from "@/features/gift/RecipientFields";
@@ -53,62 +53,61 @@ export default function BagPage() {
   };
 
   return (
-    <div>
+    <>
       <BagTabs active="sealed" sealed={sealed.data?.length} gifts={unread.data ?? undefined} stock={storage.data?.length} />
       {!sealed.data ? (
         <Loading error={sealed.error} />
       ) : groups.length === 0 ? (
-        <Empty title="未開封のパックはありません" body="SHOPで買ったり、ギフトで届いたりすると、ここに入ります。">
-          <Link href="/shop" className="btn-sub">
-            SHOPで探す
-          </Link>
-          <Link href="/stickers/storage" className="btn-sub">
-            保管を見る
-          </Link>
-        </Empty>
+        <div className="empty-c">
+          <b>未開封のパックはありません</b>
+          <p>SHOPで買ったり、ギフトで届いたりすると、ここに入ります。</p>
+          <div className="two-btn">
+            <Link className="btn-ink" href="/shop">
+              SHOPで探す
+            </Link>
+            <Link className="btn-line" href="/stickers/storage">
+              保管を見る
+            </Link>
+          </div>
+        </div>
       ) : (
         <>
-          <ul className="grid grid-cols-3 gap-3">
-            {groups.map(({ first, count }) => {
-              const on = first.id === s?.id;
-              return (
-                <li key={first.id}>
-                  <button type="button" onClick={() => setSelKey(first.id)} aria-pressed={on} className="flex w-full flex-col gap-2 text-left">
-                    <div className={`rounded-s ${on ? "shadow-[0_0_0_2px_var(--t-bg),0_0_0_3.5px_var(--t-ink)]" : ""}`}>
-                      <PackCover typeId={first.type_id} name={first.type.name} />
-                    </div>
-                    <b className="truncate text-center text-xs font-semibold">
-                      {first.type.name}
-                      {count > 1 && <span className="ml-1 font-num font-normal text-ink-3">×{count}</span>}
-                    </b>
-                    {first.gifted && <span className="-mt-1.5 text-center text-[10px] text-ink-3">もらったギフト</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="packs">
+            {groups.map(({ first, count }) => (
+              <button key={first.id} type="button" className={`pack${first.id === s?.id ? " sel-p" : ""}`} onClick={() => setSelKey(first.id)} aria-pressed={first.id === s?.id}>
+                <PackCover typeId={first.type_id} name={first.type.name} />
+                <b>
+                  {first.type.name}
+                  {count > 1 && <small style={{ marginLeft: 4, fontWeight: 400, color: "var(--ink-3)" }}>×{count}</small>}
+                </b>
+                {first.gifted && <small style={{ marginTop: -6, fontSize: 10, color: "var(--ink-3)", textAlign: "center" }}>もらったギフト</small>}
+              </button>
+            ))}
+          </div>
           {error && (
-            <div className="mt-4">
+            <div style={{ marginTop: 16 }}>
               <Notice kind="error">{error}</Notice>
             </div>
           )}
           {s && (
-            <div className="mt-4 flex gap-2.5">
-              <button type="button" className="btn-big flex-1" onClick={() => setConfirm(true)}>
+            <div className="two-btn" style={{ marginTop: 16 }}>
+              <button type="button" className="btn-ink" onClick={() => setConfirm(true)}>
                 {s.type.name.slice(0, 8)}を開ける
               </button>
-              <button type="button" className="btn-sub flex-1" disabled={s.gifted} onClick={() => setGift(true)}>
-                {s.gifted ? "もらったギフトは贈れません" : "贈る"}
+              <button type="button" className="btn-line" disabled={s.gifted} onClick={() => setGift(true)}>
+                {s.gifted ? "もらったギフトは贈れません" : `${s.type.name.slice(0, 8)}を贈る`}
               </button>
             </div>
           )}
-          <p className="fnote mt-2">開けると戻せません。開けたシールは、ギフトに使えなくなります（プレゼントはできます）。</p>
         </>
       )}
 
       {!!unread.data && (
-        <Link href="/gifts" className="mt-5 flex items-center justify-between rounded-l bg-fill px-4 py-3.5 text-[13px] font-semibold">
-          ギフトが{unread.data}件届いています<span className="text-ink-3">›</span>
+        <Link className="gnote" href="/gifts">
+          <span>ギフトが{unread.data}件届いています</span>
+          <svg className="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true">
+            <path d="M9 5l7 7-7 7" />
+          </svg>
         </Link>
       )}
 
@@ -164,6 +163,6 @@ export default function BagPage() {
           </ActionForm>
         )}
       </Sheet>
-    </div>
+    </>
   );
 }

@@ -1,11 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { claimQuest } from "@/client/mutations";
-import { useQuests } from "@/client/queries";
+import { useQuests, type Quest } from "@/client/queries";
 
-/** はじめてのクエスト（画面案 N01）。次の1件だけを見せ、残りは開いて見る。全部受け取ったら表示しない */
+// クエストごとの行き先（押すとそこへ行ける）
+const GO: Record<string, string> = {
+  starter: "/starter",
+  login_bonus: "/stickers",
+  bio: "/me/edit?tab=profile",
+  open: "/bag",
+  place: "/me/edit",
+  top3: "/me/edit?tab=top3",
+  buy: "/shop",
+  follow: "/search",
+  give: "/gifts",
+  exchange: "/play/prizes",
+};
+
+const Chev = () => (
+  <svg className="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true">
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+
+/** はじめてのクエスト（画面案 N01）。次の1件だけを見せ、残りは開いて見る。全部受け取ったら出さない */
 export function QuestPanel() {
   const quests = useQuests(true);
   const [all, setAll] = useState(false);
@@ -17,40 +38,60 @@ export function QuestPanel() {
   const next = remaining.find((q) => q.done) ?? remaining[0];
   const shown = all ? list : [next];
 
+  const row = (q: Quest) => {
+    const note = q.code === "exchange" ? <small style={{ display: "block", fontSize: 11, color: "var(--ink-3)", fontWeight: 400 }}>メールの登録が要ります</small> : null;
+    if (q.claimed)
+      return (
+        <div key={q.code} className="quest done">
+          <span className="ck">✓</span>
+          <span className="t">{q.title}</span>
+          <span className="r">
+            +{q.points}
+            <small>pt</small>
+          </span>
+        </div>
+      );
+    if (q.done)
+      return (
+        <div key={q.code} className="quest">
+          <span className="ck" />
+          <span className="t" style={{ fontWeight: 600 }}>
+            {q.title}
+          </span>
+          <ActionForm action={claimQuest} className="">
+            <input type="hidden" name="code" value={q.code} />
+            <button type="submit" className="btn-ink" style={{ height: 32, padding: "0 14px", fontSize: 13 }}>
+              +{q.points}pt 受け取る
+            </button>
+          </ActionForm>
+        </div>
+      );
+    return (
+      <Link key={q.code} className={`quest${q === next ? " go" : ""}`} href={GO[q.code] ?? "/stickers"}>
+        <span className="ck" />
+        <span className="t">
+          {q.title}
+          {note}
+        </span>
+        <span className="r">
+          +{q.points}
+          <small>pt</small>
+        </span>
+        {q === next && <Chev />}
+      </Link>
+    );
+  };
+
   return (
-    <section className="mt-6">
-      <div className="mb-1 flex items-baseline justify-between">
-        <h2 className="figure text-lg">はじめてのクエスト</h2>
-        <span className="text-xs text-ink-3">
+    <section style={{ marginTop: 26 }}>
+      <div className="sec-h">
+        <h2>はじめてのクエスト</h2>
+        <span>
           {claimed} / {list.length}
         </span>
       </div>
-      <ul>
-        {shown.map((q) => (
-          <li key={q.code} className="flex items-center gap-3.5 border-t border-line py-3.5 first:border-t-0">
-            <span
-              className={`flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full border-[1.4px] text-[11px] ${q.claimed ? "border-ink bg-ink text-surface" : "border-ink-3"}`}
-            >
-              {q.claimed && "✓"}
-            </span>
-            <span className={`flex-1 text-sm ${q.claimed ? "text-ink-3 line-through" : q === next ? "font-semibold" : ""}`}>{q.title}</span>
-            {q.done && !q.claimed ? (
-              <ActionForm action={claimQuest} className="flex flex-col items-end">
-                <input type="hidden" name="code" value={q.code} />
-                <button type="submit" className="btn-pill bg-primary text-on-primary">
-                  +{q.points}pt 受け取る
-                </button>
-              </ActionForm>
-            ) : (
-              <span className="figure text-sm">
-                +{q.points}
-                <small className="ml-px font-sans text-[11px] font-normal text-ink-3">pt</small>
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      <button type="button" onClick={() => setAll((v) => !v)} className="block w-full border-t border-line pt-2.5 text-left text-xs text-ink-3">
+      {shown.map(row)}
+      <button type="button" className="qmore" style={{ width: "100%", textAlign: "left" }} onClick={() => setAll((v) => !v)}>
         {all ? "閉じる ▴" : `のこり${remaining.length - 1}件と、達成した${claimed}件を見る ▾`}
       </button>
     </section>

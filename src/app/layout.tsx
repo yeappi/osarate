@@ -3,6 +3,8 @@ import { Noto_Sans_JP, Noto_Serif_JP, Outfit, Zen_Maru_Gothic } from "next/font/
 import { FloatMemo } from "@/features/feedback/FloatMemo";
 import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
+import "./oshi.css";
+import "./oshi-app.css";
 
 // 文字はテーマの部品（--font-body / --font-round-face / --font-num-face）として渡す
 const body = Noto_Sans_JP({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-body", preload: false });

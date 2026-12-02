@@ -108,3 +108,15 @@ DB の変更が要る画面案の決め事（第3回以降）：IDログイン�
 ### 次の回
 - …
 ```
+
+
+## 画面案どおりに仕上げる方法（2026-12-02 から）
+
+見た目は Tailwind で似せるのをやめ、**画面案の CSS とマークアップをそのまま使う**。
+
+- `src/app/oshi.css`：デザインボードの `styles/tokens.css` と `styles/screens.css` を `.mk` の中だけに効くよう書き換えたもの。**手で直さない**。画面案の CSS が変わったら `python3 scripts/preview/port-css.py <design-board>/projects/oshirate/styles > src/app/oshi.css` で作り直す。
+- `src/app/oshi-app.css`：画面案（390×844 の固定の箱）を、実際のスマホで動かすための直しだけ（ヘッダーを上に貼る・メニューを下に固定・`<a>` を `<button>` にした所など）。
+- 画面は、画面案の HTML と同じ要素・同じクラス名で書く（`.tabbar` `.scroll` `.lead` `.quest` `.books` `.packs` `.feature` `.grid3` `.rank` `.wallet` `.mach` `.prize` `.board` `.hud` `.id` `.sheet` …）。Tailwind のクラスは、画面案にない部品（シート・確認・トースト）だけ。
+- 見比べ：`node scripts/preview/render.mjs [画面ID...]` で `/tmp/preview/<ID>.png`（左：画面案、右：本物の画面に見本データを入れたもの）を作る。データ取得・書き込みは差し替え、見本データは `scripts/preview/data.ts`、画面の一覧は `scenes.tsx`。デザインボードの場所は環境変数 `BOARD`。
+- 済み（2026-12-02）：ヘッダー・下のメニュー、N01 シール、N02 バッグ、S01 SHOP、N03 探す、Y01 遊び場、Y03 景品交換所（`/play/prizes` に分けた）、P01/P02 名刺。
+- 残り：開封（O）、シール帳（B）、図鑑（D）、ギフト（G）、名刺をととのえる（E・P04）、SHOP の詳細（S02）、ログイン・登録（A）、遊び場の各ゲーム（Y02〜Y16）、運営（M）。

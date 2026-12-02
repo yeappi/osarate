@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { Loading } from "@/components/Loading";
-import { StickerView } from "@/components/StickerView";
-import { Confirm, Empty, Notice, Seg, Sheet, useToast } from "@/components/ui";
+import Link from "next/link";
+import { Confirm, Notice, Sheet, useToast } from "@/components/ui";
+import { Art, SegTabs, bookColor } from "@/features/stickers/parts";
 import { buyListing } from "@/client/mutations";
 import { useListings, useMe } from "@/client/queries";
 import { RecipientFields } from "@/features/gift/RecipientFields";
@@ -25,10 +26,8 @@ const soldOut = (l: Listing) => l.stock != null && l.stock - l.sold_count <= 0;
 
 function Thumb({ l, size }: { l: Listing; size: number }) {
   const st = l.sticker_type;
-  if (st) return <StickerView name={st.name} imagePath={st.image_path} w={st.width} h={st.height} fixed={size} />;
-  return (
-    <div className="aspect-[3/4] rounded-[3px_6px_6px_3px] bg-[#d9c7a8] shadow-[inset_6px_0_0_rgba(0,0,0,0.07),0_6px_14px_rgba(43,39,34,0.12)]" style={{ width: size * 0.75 }} />
-  );
+  if (st) return <Art name={st.name} path={st.image_path} />;
+  return <div className="book" style={{ width: size * 0.62 }}><div className="cover" style={{ background: bookColor(l.book_type?.theme, l.id) }} /></div>;
 }
 
 export default function ShopPage() {
@@ -76,8 +75,8 @@ export default function ShopPage() {
   };
 
   return (
-    <div>
-      <Seg
+    <>
+      <SegTabs
         items={[
           { value: "sticker", label: "限定のシール" },
           { value: "book", label: "シール帳" },
@@ -86,56 +85,52 @@ export default function ShopPage() {
         onChange={setTab}
       />
       {!feature ? (
-        <Empty title="いま並んでいる限定品はありません" body="基本のシールは、図鑑からいつでも買えます。">
-          <a href="/dex/main" className="btn-sub">
+        <div className="empty-c">
+          <b>いま並んでいる限定品はありません</b>
+          <p>基本のシールは、図鑑からいつでも買えます。</p>
+          <Link className="btn-ink" href="/dex/main">
             図鑑で買う
-          </a>
-        </Empty>
+          </Link>
+        </div>
       ) : (
         <>
-          <button type="button" onClick={() => open(feature)} className="flex w-full items-center gap-4 rounded-l bg-tile p-4 text-left active:scale-[0.99]">
-            <div className="grid h-[120px] w-[120px] flex-none place-items-center [filter:var(--t-sticker-shadow)]">
-              <Thumb l={feature} size={112} />
+          <button type="button" className="feature" onClick={() => open(feature)}>
+            <div className="ph">
+              <Thumb l={feature} size={130} />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="text-[11px] text-ink-3">限定{limitLabel(feature) && `・${limitLabel(feature)}`}</span>
-              <b className="figure mt-1 block text-xl leading-snug">{name(feature)}</b>
+            <div className="t">
+              <span style={{ margin: "0 0 6px" }}>限定{limitLabel(feature) ? `・${limitLabel(feature)}` : ""}</span>
+              <b>{name(feature)}</b>
               {feature.stock != null && (
-                <span className="text-xs text-ink-3">
+                <span>
                   のこり {Math.max(0, feature.stock - feature.sold_count)} / {feature.stock}
                 </span>
               )}
-              <div className="figure mt-2 text-lg">
+              <div className="p">
                 {formatNum(feature.price)}
-                <small className="ml-0.5 text-xs">pt</small>
+                <small>pt</small>
               </div>
             </div>
           </button>
 
           {rest.length > 0 && (
             <>
-              <div className="mb-3 mt-6 flex items-baseline justify-between">
-                <h2 className="figure text-[17px]">いま買える</h2>
-                <span className="text-xs text-ink-3">{list.length}点</span>
+              <div className="sec-h" style={{ margin: "24px 0 12px" }}>
+                <h2 style={{ fontSize: 17 }}>いま買える</h2>
+                <span>{rest.length}点</span>
               </div>
-              <ul className="grid grid-cols-3 gap-x-3 gap-y-4">
+              <div className="grid3">
                 {rest.map((l) => (
-                  <li key={l.id}>
-                    <button type="button" onClick={() => open(l)} className={`flex w-full flex-col gap-1 text-left ${soldOut(l) ? "opacity-50" : ""}`}>
-                      <div className="relative grid aspect-square place-items-center rounded-m bg-tile">
-                        <Thumb l={l} size={72} />
-                        {(soldOut(l) || limitLabel(l)) && (
-                          <span className="absolute left-1.5 top-1.5 rounded-full bg-surface/90 px-1.5 py-0.5 text-[10px] text-sub">
-                            {soldOut(l) ? "売り切れ" : limitLabel(l)}
-                          </span>
-                        )}
-                      </div>
-                      <b className="mt-1 truncate text-xs font-semibold">{name(l)}</b>
-                      <span className="text-[11px] text-sub">{formatNum(l.price)}pt</span>
-                    </button>
-                  </li>
+                  <button key={l.id} type="button" className={`cell${soldOut(l) ? " off" : ""}`} onClick={() => open(l)}>
+                    <div className="tile">
+                      <Thumb l={l} size={72} />
+                      {(soldOut(l) || limitLabel(l)) && <span className="chip-s line">{soldOut(l) ? "売り切れ" : limitLabel(l)}</span>}
+                    </div>
+                    <b>{name(l)}</b>
+                    <span className="pr">{formatNum(l.price)}pt</span>
+                  </button>
                 ))}
-              </ul>
+              </div>
             </>
           )}
         </>
@@ -227,6 +222,6 @@ export default function ShopPage() {
         onOk={buy}
         onCancel={() => setConfirm(false)}
       />
-    </div>
+    </>
   );
 }

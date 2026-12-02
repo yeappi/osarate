@@ -50,9 +50,9 @@ function Tabs({ n, value, onChange, label }: { n: number; value: number; onChang
   );
 }
 
-export function CatsPanel({ coins }: { coins: number }) {
+export function CatsPanel({ coins, slot: initial = 1 }: { coins: number; slot?: number }) {
   const q = useUnits<CatsPublic>("cats");
-  const [slot, setSlot] = useState(1);
+  const [slot, setSlot] = useState(initial);
   const [pick, setPick] = useState<number | null>(null);
   const [bet, setBet] = useState(250);
   const [busy, setBusy] = useState(false);
@@ -147,9 +147,9 @@ export function CatsPanel({ coins }: { coins: number }) {
   );
 }
 
-export function ScratchPanel({ coins }: { coins: number }) {
+export function ScratchPanel({ coins, slot: initial = 1 }: { coins: number; slot?: number }) {
   const q = useUnits<ScratchPublic>("scratch");
-  const [slot, setSlot] = useState(1);
+  const [slot, setSlot] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [result, setResult] = useState<{ grid: string[]; mult: number; payout: number } | null>(null);

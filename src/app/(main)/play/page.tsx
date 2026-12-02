@@ -1,13 +1,24 @@
 "use client";
 
-import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect } from "react";
 import { PachiPage } from "@/minigame/PachiPage";
 
-// PachiPage は ?tab=prize を読む（useSearchParams）ので Suspense で包む
+// 遊び場（画面案 Y01）。古いリンク /play?tab=prize は景品交換所へ
+function Play() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const toPrize = params.get("tab") === "prize";
+  useEffect(() => {
+    if (toPrize) router.replace("/play/prizes");
+  }, [toPrize, router]);
+  return toPrize ? null : <PachiPage />;
+}
+
 export default function PlayPage() {
   return (
     <Suspense>
-      <PachiPage />
+      <Play />
     </Suspense>
   );
 }

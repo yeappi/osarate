@@ -16,9 +16,9 @@ import { usePondDex } from "./queries";
 type Phase = "idle" | "sink" | "wait" | "bite" | "result";
 type Hooked = { ok: boolean; fish?: string; tier?: string; size?: number; payout?: number; reason?: string | null; window?: number; first?: boolean };
 
-export function PondPanel({ coins }: { coins: number }) {
+export function PondPanel({ coins, slot: initial = 1 }: { coins: number; slot?: number }) {
   const q = useUnits<PondPublic>("pond");
-  const [slot, setSlot] = useState(1);
+  const [slot, setSlot] = useState(initial);
   const [spot, setSpot] = useState(4);
   const [phase, setPhase] = useState<Phase>("idle");
   const [depth, setDepth] = useState(0);
