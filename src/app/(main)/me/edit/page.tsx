@@ -1,14 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { Loading } from "@/components/Loading";
 import { StickerView } from "@/components/StickerView";
+import { Confirm, Seg } from "@/components/ui";
 import { setFavBooks, setFavorites, signOut, updateProfile } from "@/client/mutations";
 import { useBooks, useMe, useSetting, useShowcase, useStickers } from "@/client/queries";
 import { AvatarPicker } from "@/features/profile/AvatarPicker";
 import { BgEditor } from "@/features/profile/BgEditor";
+
+// 名刺をととのえる（画面案 E01 ボード・E02 プロフィール設定・E03 アカウント）。上のタブで切り替える
+type Tab = "board" | "top3" | "profile" | "account";
 
 export default function EditProfilePage() {
   const router = useRouter();
@@ -19,95 +23,160 @@ export default function EditProfilePage() {
   const showcase = useShowcase(uid);
   const canvas = useSetting<{ w: number; h: number }>("profile_bg_canvas");
   const bgMax = useSetting<number>("profile_bg_max");
+  const [tab, setTab] = useState<Tab>("board");
+  const [top3, setTop3] = useState<Set<string> | null>(null);
+  const [logout, setLogout] = useState(false);
 
   const p = me.data?.profile;
   if (!p || !opened.data || !books.data || !showcase.data) {
     return <Loading error={me.error ?? opened.error ?? books.error ?? showcase.error} />;
   }
-  const favIds = new Set(showcase.data.favorites.map((f) => f.sticker_id));
+  const chosen = top3 ?? new Set(showcase.data.favorites.map((f) => f.sticker_id));
   const favBookIds = new Set(showcase.data.books.map((b) => b.id));
+  const toggle = (id: string) => {
+    const next = new Set(chosen);
+    if (next.has(id)) next.delete(id);
+    else if (next.size < 3) next.add(id);
+    setTop3(next);
+  };
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm">
-        <Link href="/me" className="link">← プロフィールへ</Link>
-      </p>
+    <div>
+      <Seg
+        items={[
+          { value: "board", label: "ボード" },
+          { value: "top3", label: "厳選の3枚" },
+          { value: "profile", label: "プロフィール" },
+          { value: "account", label: "アカウント" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
-      <section>
-        <h2 className="h2">プロフィール</h2>
-        <ActionForm action={updateProfile} submitLabel="保存" className="flex flex-col gap-2">
-          <label className="text-sm">
-            表示名
-            <input name="display_name" defaultValue={p.display_name} required maxLength={30} className="input w-full" />
-          </label>
-          <label className="text-sm">
-            自己紹介
-            <textarea name="bio" defaultValue={p.bio} maxLength={200} className="input w-full" rows={3} />
-          </label>
-          <div className="text-sm">
-            アイコン
-            <AvatarPicker userId={p.user_id} initial={p.avatar_url} initialLetter={p.display_name.slice(0, 1)} />
+      {tab === "board" && (
+        <section>
+          <p className="mb-3 text-[13px] leading-relaxed text-sub">名刺の背景に、持っているシールを貼ります。名前と数字のまわりは空けておくと見やすくなります。</p>
+          <BgEditor
+            canvas={canvas.data ?? { w: 360, h: 480 }}
+            max={bgMax.data ?? 20}
+            initial={showcase.data.background}
+            candidates={opened.data.map((s) => ({
+              sticker_id: s.id,
+              name: s.type.name,
+              image_path: s.type.image_path,
+              w: s.type.width,
+              h: s.type.height,
+            }))}
+          />
+        </section>
+      )}
+
+      {tab === "top3" && (
+        <section>
+          <ActionForm action={setFavorites} className="flex flex-col gap-4">
+            <div className="flex items-baseline justify-between">
+              <p className="text-[13px] text-sub">いちばん見せたいシールを3枚まで。</p>
+              <span className="figure text-sm">{chosen.size} / 3</span>
+            </div>
+            {[...chosen].map((id) => (
+              <input key={id} type="hidden" name="sticker" value={id} />
+            ))}
+            {opened.data.length === 0 ? (
+              <p className="rounded-l bg-fill px-4 py-[18px] text-center text-[13px] text-sub">開けたシールがありません。パックを開けると選べます。</p>
+            ) : (
+              <ul className="grid grid-cols-4 gap-2.5">
+                {opened.data.map((s) => {
+                  const n = [...chosen].indexOf(s.id);
+                  return (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        onClick={() => toggle(s.id)}
+                        aria-pressed={n >= 0}
+                        className={`relative grid aspect-square w-full place-items-center rounded-m bg-tile ${n >= 0 ? "shadow-[0_0_0_2px_var(--t-bg),0_0_0_3.5px_var(--t-ink)]" : chosen.size >= 3 ? "opacity-40" : ""}`}
+                      >
+                        <StickerView name={s.type.name} imagePath={s.type.image_path} w={s.type.width} h={s.type.height} fixed={60} />
+                        {n >= 0 && <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-surface">{n + 1}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <button type="submit" className="btn-big">
+              この3枚にする
+            </button>
+          </ActionForm>
+
+          <h2 className="figure mb-2 mt-8 text-lg">お気に入りのシール帳</h2>
+          <ActionForm action={setFavBooks} className="flex flex-col gap-3">
+            <ul>
+              {books.data.map((b) => (
+                <li key={b.id}>
+                  <label className="flex items-center gap-3 border-b border-line py-3 text-sm">
+                    <input type="checkbox" name="book" value={b.id} defaultChecked={favBookIds.has(b.id)} className="h-4 w-4" />
+                    <span className="flex-1">{b.type.name}</span>
+                    <span className="text-xs text-ink-3">No.{b.serial_no}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <button type="submit" className="btn-sub">
+              3冊まで選んで保存
+            </button>
+          </ActionForm>
+        </section>
+      )}
+
+      {tab === "profile" && (
+        <section>
+          <ActionForm action={updateProfile} className="flex flex-col gap-4">
+            <div className="flex flex-col items-center">
+              <AvatarPicker userId={p.user_id} initial={p.avatar_url} initialLetter={p.display_name.slice(0, 1)} />
+            </div>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs text-ink-3">ニックネーム</span>
+              <input name="display_name" defaultValue={p.display_name} required maxLength={30} className="h-12 rounded-m bg-fill px-3.5 text-[15px] outline-none" />
+            </label>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-ink-3">ID（変えられません）</span>
+              <div className="flex h-12 items-center rounded-m bg-fill px-3.5 text-[15px] text-sub">@{p.handle}</div>
+            </div>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs text-ink-3">ひとこと</span>
+              <textarea name="bio" defaultValue={p.bio} maxLength={200} rows={3} className="rounded-m bg-fill px-3.5 py-3 text-[15px] leading-relaxed outline-none" />
+            </label>
+            <button type="submit" className="btn-big">
+              保存
+            </button>
+          </ActionForm>
+        </section>
+      )}
+
+      {tab === "account" && (
+        <section>
+          <div className="border-b border-line py-3.5">
+            <span className="block text-xs text-ink-3">ID</span>
+            <span className="text-[15px]">@{p.handle}</span>
           </div>
-        </ActionForm>
-      </section>
+          <button type="button" className="mt-8 h-12 w-full rounded-m bg-fill text-sm font-semibold text-accent-ink" onClick={() => setLogout(true)}>
+            ログアウト
+          </button>
+        </section>
+      )}
 
-      <section>
-        <h2 className="h2">TOP3（お気に入りシール・最大3枚）</h2>
-        <ActionForm action={setFavorites} submitLabel="TOP3を保存" className="flex flex-col gap-2">
-          <ul className="flex flex-wrap gap-2">
-            {opened.data.map((s) => (
-              <li key={s.id}>
-                <label className="flex flex-col items-center text-[10px]">
-                  <StickerView name={s.type.name} imagePath={s.type.image_path} w={s.type.width} h={s.type.height} fixed={48} />
-                  <input type="checkbox" name="sticker" value={s.id} defaultChecked={favIds.has(s.id)} />
-                </label>
-              </li>
-            ))}
-          </ul>
-          {opened.data.length === 0 && <p className="text-sm text-sub">開封済みのシールがありません</p>}
-        </ActionForm>
-      </section>
-
-      <section>
-        <h2 className="h2">お気に入りシール帳（最大3冊）</h2>
-        <ActionForm action={setFavBooks} submitLabel="保存" className="flex flex-col gap-2">
-          <ul className="space-y-1">
-            {books.data.map((b) => (
-              <li key={b.id}>
-                <label className="text-sm">
-                  <input type="checkbox" name="book" value={b.id} defaultChecked={favBookIds.has(b.id)} /> {b.type.name} No.{b.serial_no}
-                </label>
-              </li>
-            ))}
-          </ul>
-        </ActionForm>
-      </section>
-
-      <section>
-        <h2 className="h2">背景</h2>
-        <BgEditor
-          canvas={canvas.data ?? { w: 360, h: 480 }}
-          max={bgMax.data ?? 20}
-          initial={showcase.data.background}
-          candidates={opened.data.map((s) => ({
-            sticker_id: s.id,
-            name: s.type.name,
-            image_path: s.type.image_path,
-            w: s.type.width,
-            h: s.type.height,
-          }))}
-        />
-      </section>
-
-      <button
-        className="text-sm underline"
-        onClick={async () => {
+      <Confirm
+        open={logout}
+        title="ログアウトしますか？"
+        body="もう一度使うには、ログインが要ります。"
+        okLabel="ログアウト"
+        danger
+        onOk={async () => {
           await signOut();
           router.replace("/login");
         }}
-      >
-        ログアウト
-      </button>
+        onCancel={() => setLogout(false)}
+      />
     </div>
   );
 }

@@ -48,7 +48,7 @@ export function BgEditor({ canvas, initial, candidates, max }: Props) {
       <div className="flex gap-2">
         {picked && pickedPlaced && (
           <button
-            className="btn"
+            className="btn-pill"
             onClick={() => {
               setItems(items.filter((i) => i.sticker_id !== picked));
               setPicked(null);
@@ -58,7 +58,7 @@ export function BgEditor({ canvas, initial, candidates, max }: Props) {
           </button>
         )}
         <button
-          className="btn-primary"
+          className="btn-pill bg-primary px-4 text-on-primary"
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
@@ -71,13 +71,13 @@ export function BgEditor({ canvas, initial, candidates, max }: Props) {
         </button>
       </div>
       {message && <p className="text-sm">{message}</p>}
-      <p className="text-xs text-sub">シールを選んで背景をタップ。置いたシールをタップで選択→移動先をタップ or 外す</p>
+      <p className="fnote">シールを選んで背景を押す。置いたシールをタップで選択→移動先をタップ or 外す</p>
       <ul className="flex flex-wrap gap-2">
         {unused.map((c) => (
           <li key={c.sticker_id}>
             <button
               type="button"
-              className={picked === c.sticker_id ? "outline outline-2 outline-accent" : ""}
+              className={`rounded-m ${picked === c.sticker_id ? "shadow-[0_0_0_2px_var(--t-surface),0_0_0_3.5px_var(--t-ink)]" : ""}`}
               onClick={() => setPicked(picked === c.sticker_id ? null : c.sticker_id)}
             >
               <StickerView name={c.name} imagePath={c.image_path} w={c.w} h={c.h} fixed={48} />
