@@ -249,8 +249,8 @@ export const useAllTypes = () =>
       sb().from("oshi_sticker_types").select("*").order("dex_id").order("sort"),
       sb().from("oshi_book_types").select("*").order("id"),
     ]);
-    type ST = { id: number; dex_id: string; name: string; charm: number; rarity: string; image_path: string | null; issued_count: number; is_active: boolean };
-    type BT = { id: number; name: string; page_count: number; charm: number; theme: string };
+    type ST = { id: number; dex_id: string; name: string; charm: number; rarity: string; image_path: string | null; issued_count: number; is_active: boolean; price_override: number | null; dex_visibility: string; dex_purchasable: boolean; max_supply: number | null; sort: number };
+    type BT = { id: number; name: string; page_count: number; charm: number; theme: string; price_override: number | null };
     return { stickerTypes: (must(st) as ST[] | null) ?? [], bookTypes: (must(bt) as BT[] | null) ?? [] };
   });
 
@@ -319,6 +319,23 @@ export type ReportRow = {
   target_handle: string;
   target_id: string;
 };
+/** 運営：止めた品目も含めた一覧 */
+export type AdminListing = {
+  id: number;
+  venue: string;
+  price: number;
+  stock: number | null;
+  sold_count: number;
+  per_user_limit: number | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_active: boolean;
+  sticker_type: { id: number; name: string; image_path: string | null } | null;
+  book_type: { id: number; name: string } | null;
+};
+export const useAdminListings = (venue: "shop" | "prize") =>
+  useQuery(`admin:listings:${venue}`, async () => must(await sb().rpc("oshi_admin_listings", { p_venue: venue })) as AdminListing[]);
+
 export const useReports = (enabled: boolean) =>
   useQuery(enabled ? "admin:reports" : null, async () => must(await sb().rpc("oshi_admin_reports")) as ReportRow[]);
 

@@ -226,6 +226,35 @@ export function adminCreateStickerType(upload: (fd: FormData) => Promise<{ path:
   };
 }
 
+const iso = (fd: FormData, k: string) => (s(fd, k) ? new Date(s(fd, k)).toISOString() : null);
+
+export const adminUpdateStickerType: FormAction = (fd) =>
+  rpc(
+    "oshi_admin_update_sticker_type",
+    {
+      p_type_id: n(fd, "typeId"),
+      p_name: s(fd, "name"),
+      p_charm: n(fd, "charm"),
+      p_price_override: n(fd, "priceOverride"),
+      p_rarity: s(fd, "rarity"),
+      p_dex_visibility: s(fd, "visibility") || "always",
+      p_dex_purchasable: b(fd, "purchasable"),
+      p_max_supply: n(fd, "maxSupply"),
+      p_sort: n(fd, "sort"),
+    },
+    () => "保存しました",
+  );
+
+export const adminUpdateBookType: FormAction = (fd) =>
+  rpc("oshi_admin_update_book_type", { p_type_id: n(fd, "typeId"), p_name: s(fd, "name"), p_charm: n(fd, "charm") ?? 0, p_price_override: n(fd, "priceOverride") }, () => "保存しました");
+
+export const adminUpdateListing: FormAction = (fd) =>
+  rpc(
+    "oshi_admin_update_listing",
+    { p_listing_id: n(fd, "listingId"), p_price: n(fd, "price"), p_stock: n(fd, "stock"), p_per_user_limit: n(fd, "perUserLimit"), p_starts_at: iso(fd, "startsAt"), p_ends_at: iso(fd, "endsAt") },
+    () => "保存しました",
+  );
+
 // ---------------------------------------------------------------- ログアウト
 
 export async function signOut() {

@@ -9,14 +9,49 @@ import {
   adminResolveReport,
   adminSetListingActive,
   adminSetStickerTypeActive,
+  adminUpdateBookType,
+  adminUpdateListing,
+  adminUpdateStickerType,
 } from "@/client/mutations";
-import { useAllTypes, useListings, useMe, useReports, useSetting } from "@/client/queries";
+import { useAdminListings, useAllTypes, useMe, useReports, useSetting, type AdminListing } from "@/client/queries";
 import { formatNum, rarityLabel } from "@/domain/format";
 import { uploadStickerImage } from "@/server/services/admin";
 import { Form, Loading, Note, Row, Segmented, StickerArt } from "@/ui";
 import { AField, AFrame, ASelect, AToggle, Pair, STACK, SaveButton } from "./kit";
 
 const createStickerType = adminCreateStickerType(uploadStickerImage);
+
+/** 一覧の行。「編集」で下にフォームを開く */
+function EditRow({ lead, title, sub, trail, children }: { lead?: React.ReactNode; title: string; sub: string; trail?: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-hair first:border-t-0">
+      <Row
+        dense
+        className="border-t-0"
+        lead={lead}
+        title={title}
+        sub={sub}
+        trail={
+          <span className="flex items-center gap-1.5">
+            <button type="button" onClick={() => setOpen(!open)} className="h-8 rounded-full bg-fill px-3 text-[13px] font-semibold">
+              {open ? "閉じる" : "編集"}
+            </button>
+            {trail}
+          </span>
+        }
+      />
+      {open && <div className="mb-4 rounded-l bg-fill/50 px-3 pb-3">{children}</div>}
+    </div>
+  );
+}
+
+/** datetime-local に入れる形（手元の時刻） */
+const local = (v: string | null) => {
+  if (!v) return "";
+  const d = new Date(v);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 
 const Thumb = ({ children }: { children: React.ReactNode }) => <span className="flex h-10 w-10 flex-none items-center justify-center rounded-m bg-tile p-1">{children}</span>;
 
@@ -29,9 +64,9 @@ export function AdminHome() {
     <AFrame title="運営" back="/me">
       <p className="mb-2 rounded-xl bg-fill px-3.5 py-2.5 text-[11px] text-ink-3">運営だけが見られる画面です。</p>
       <Row href="/admin/reports" title={n ? `通報（未対応 ${n}件）` : "通報"} sub="ユーザーからの通報" chevron />
-      <Row href="/admin/stickers" title="シール種別" sub="登録・公開停止" chevron />
-      <Row href="/admin/books" title="シール帳種別" sub="ページ数・帳面" chevron />
-      <Row href="/admin/shop" title="SHOP出品" sub="期間・在庫・購入上限" chevron />
+      <Row href="/admin/stickers" title="シール種別" sub="登録・編集・公開停止" chevron />
+      <Row href="/admin/books" title="シール帳種別" sub="登録・編集" chevron />
+      <Row href="/admin/shop" title="SHOP出品" sub="出品・編集・停止と再開" chevron />
       <Row href="/admin/prizes" title="景品交換所" sub="品目とコインの値段" chevron />
       <Row href="/admin/grant" title="ユーザーへの付与" sub="シール・シール帳・ポイント" chevron />
       <Row href="/admin/settings" title="数値設定" sub="閲覧のみ（変更はSQL）" chevron />
@@ -124,23 +159,42 @@ export function AdminStickers() {
       ) : (
         <div className="mt-8">
           {types.data.stickerTypes.map((t) => (
-            <Row
+            <EditRow
               key={t.id}
-              dense
               lead={
                 <Thumb>
                   <StickerArt thumb name={t.name} path={t.image_path} />
                 </Thumb>
               }
               title={`${t.name}${t.is_active ? "" : "（停止中）"}`}
-              sub={`#${t.id}・${t.dex_id}・${rarityLabel(t.rarity)}・魅力値 ${t.charm}・発行 ${t.issued_count}`}
+              sub={`#${t.id}・${t.dex_id}・${rarityLabel(t.rarity)}・魅力値 ${t.charm}・発行 ${t.issued_count}${t.max_supply ? ` / ${t.max_supply}` : ""}`}
               trail={
                 <Form action={adminSetStickerTypeActive} submitLabel={t.is_active ? "停止" : "再開"}>
                   <input type="hidden" name="typeId" value={t.id} />
                   <input type="hidden" name="active" value={t.is_active ? "false" : "true"} />
                 </Form>
               }
-            />
+            >
+              <Form action={adminUpdateStickerType} className={STACK}>
+                <input type="hidden" name="typeId" value={t.id} />
+                <AField label="名前" name="name" required defaultValue={t.name} />
+                <Pair>
+                  <AField label="シール魅力値" name="charm" type="number" required min={0} defaultValue={t.charm} />
+                  <AField label="基本売値（空なら 魅力値×10）" name="priceOverride" type="number" min={0} defaultValue={t.price_override ?? ""} />
+                </Pair>
+                <Pair>
+                  <ASelect label="希少度" name="rarity" defaultValue={t.rarity} options={[["common", "コモン"], ["rare", "レア"], ["epic", "エピック"], ["legend", "レジェンド"]]} />
+                  <AField label="発行上限（任意）" name="maxSupply" type="number" min={1} defaultValue={t.max_supply ?? ""} />
+                </Pair>
+                <Pair>
+                  <ASelect label="図鑑での見え方" name="visibility" defaultValue={t.dex_visibility} options={[["always", "いつも出す"], ["owned", "持つまで出さない"]]} />
+                  <AField label="並び順" name="sort" type="number" defaultValue={t.sort} />
+                </Pair>
+                <AToggle label="図鑑から買える" name="purchasable" defaultChecked={t.dex_purchasable} />
+                <Note>画像・大きさ・図鑑・区分は、発行済みのシールに関わるので変えられません。</Note>
+                <SaveButton />
+              </Form>
+            </EditRow>
           ))}
         </div>
       )}
@@ -166,7 +220,18 @@ export function AdminBooks() {
       {types.data && (
         <div className="mt-8">
           {types.data.bookTypes.map((b) => (
-            <Row key={b.id} dense title={b.name} sub={`#${b.id}・${b.page_count}ページ・魅力値 ${b.charm}・${b.theme}`} />
+            <EditRow key={b.id} title={b.name} sub={`#${b.id}・${b.page_count}ページ・魅力値 ${b.charm}・${b.theme}`}>
+              <Form action={adminUpdateBookType} className={STACK}>
+                <input type="hidden" name="typeId" value={b.id} />
+                <AField label="名前" name="name" required defaultValue={b.name} />
+                <Pair>
+                  <AField label="魅力値" name="charm" type="number" min={0} defaultValue={b.charm} />
+                  <AField label="基本売値（任意）" name="priceOverride" type="number" min={0} defaultValue={b.price_override ?? ""} />
+                </Pair>
+                <Note>ページ数と帳面は、貼ってあるシールに関わるので変えられません。</Note>
+                <SaveButton />
+              </Form>
+            </EditRow>
           ))}
         </div>
       )}
@@ -176,7 +241,7 @@ export function AdminBooks() {
 
 /** SHOP出品・景品交換所の品目（画面案 M04・M05） */
 export function AdminListings({ venue }: { venue: "shop" | "prize" }) {
-  const q = useListings(venue);
+  const q = useAdminListings(venue);
   const unit = venue === "shop" ? "pt" : "コイン";
   return (
     <AFrame title={venue === "shop" ? "SHOP出品を登録" : "景品交換所の品目"}>
@@ -203,23 +268,41 @@ export function AdminListings({ venue }: { venue: "shop" | "prize" }) {
       ) : (
         <div className="mt-8">
           {q.data.map((l) => (
-            <Row
-              key={l.id}
-              dense
-              lead={<Thumb>{l.sticker_type ? <StickerArt thumb name={l.sticker_type.name} path={l.sticker_type.image_path} /> : <span className="text-[9px] text-ink-3">帳</span>}</Thumb>}
-              title={l.sticker_type?.name ?? l.book_type?.name ?? ""}
-              sub={`#${l.id}・${formatNum(l.price)}${unit}・販売 ${l.sold_count}${l.stock != null ? ` / ${l.stock}` : "・在庫制限なし"}`}
-              trail={
-                <Form action={adminSetListingActive} submitLabel="停止" confirm="この品目を下げます">
-                  <input type="hidden" name="listingId" value={l.id} />
-                  <input type="hidden" name="active" value="false" />
-                </Form>
-              }
-            />
+            <ListingRow key={l.id} l={l} unit={unit} />
           ))}
         </div>
       )}
     </AFrame>
+  );
+}
+
+function ListingRow({ l, unit }: { l: AdminListing; unit: string }) {
+  return (
+    <EditRow
+      lead={<Thumb>{l.sticker_type ? <StickerArt thumb name={l.sticker_type.name} path={l.sticker_type.image_path} /> : <span className="text-[9px] text-ink-3">帳</span>}</Thumb>}
+      title={`${l.sticker_type?.name ?? l.book_type?.name ?? ""}${l.is_active ? "" : "（停止中）"}`}
+      sub={`#${l.id}・${formatNum(l.price)}${unit}・販売 ${l.sold_count}${l.stock != null ? ` / ${l.stock}` : "・在庫制限なし"}${l.ends_at ? `・〜${new Date(l.ends_at).toLocaleDateString("ja-JP")}` : ""}`}
+      trail={
+        <Form action={adminSetListingActive} submitLabel={l.is_active ? "停止" : "再開"} confirm={l.is_active ? "この品目を下げます" : undefined}>
+          <input type="hidden" name="listingId" value={l.id} />
+          <input type="hidden" name="active" value={l.is_active ? "false" : "true"} />
+        </Form>
+      }
+    >
+      <Form action={adminUpdateListing} className={STACK}>
+        <input type="hidden" name="listingId" value={l.id} />
+        <Pair>
+          <AField label={`値段（${unit}）`} name="price" type="number" required min={0} defaultValue={l.price} />
+          <AField label="在庫（任意）" name="stock" type="number" min={0} defaultValue={l.stock ?? ""} />
+        </Pair>
+        <Pair>
+          <AField label="販売開始" name="startsAt" type="datetime-local" defaultValue={local(l.starts_at)} />
+          <AField label="販売終了" name="endsAt" type="datetime-local" defaultValue={local(l.ends_at)} />
+        </Pair>
+        <AField label="1人あたり購入上限（任意）" name="perUserLimit" type="number" min={1} defaultValue={l.per_user_limit ?? ""} />
+        <SaveButton />
+      </Form>
+    </EditRow>
   );
 }
 

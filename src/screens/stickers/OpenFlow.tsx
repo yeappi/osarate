@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { openSticker } from "@/client/mutations";
-import { useBooks, useMe, useStickers } from "@/client/queries";
+import { useBooks, useDex, useMe, useStickers } from "@/client/queries";
+import { DEXES } from "@/config/app";
 import type { Sticker } from "@/domain/types";
 import { Icon, Pack, StickerArt, cx } from "@/ui";
 import { rarityName } from "../shop/listing";
@@ -25,9 +26,18 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
   const books = useBooks(uid);
   const owned = useRef<Set<number> | null>(null);
   if (!owned.current && opened.data) owned.current = new Set(opened.data.map((s) => s.type_id));
+  // 図鑑の進み具合（開ける前の数を覚えておく。開けるたびに取り直されるので）
+  const dexMain = useDex(uid, "main");
+  const dexElite = useDex(uid, "elite");
+  const dexBase = useRef<Record<string, { owned: number; total: number }> | null>(null);
+  if (!dexBase.current && dexMain.data && dexElite.data)
+    dexBase.current = {
+      main: { owned: dexMain.data.filter((e) => e.owned).length, total: dexMain.data.length },
+      elite: { owned: dexElite.data.filter((e) => e.owned).length, total: dexElite.data.length },
+    };
   const [i, setI] = useState(0);
   const [got, setGot] = useState<Got[]>([]);
-  const [phase, setPhase] = useState<"pack" | "reveal" | "place" | "summary">("pack");
+  const [phase, setPhase] = useState<"pack" | "burst" | "reveal" | "place" | "summary">("pack");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const cur = queue[i];
@@ -41,7 +51,7 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
       fd.set("stickerId", s.id);
       return fd;
     })());
-    if (!r?.ok) throw new Error(r?.message ?? "開けられませんでした");
+    if (!r?.ok) throw new Error(r?.message || "通信が切れたようです。");
     const set = owned.current ?? new Set<number>();
     const isNew = !set.has(s.type_id);
     set.add(s.type_id);
@@ -55,7 +65,9 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
     try {
       const g = await openOne(cur);
       setGot((v) => [...v, g]);
-      setPhase("reveal");
+      // 開いた直後（画面案 O01o）を少し見せてから、出たシールへ
+      setPhase("burst");
+      setTimeout(() => setPhase((p) => (p === "burst" ? "reveal" : p)), 900);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -93,7 +105,6 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
           <p className="mt-2 text-xs opacity-70">
             {i + 1}つめ（のこり {queue.length - i - 1}）
           </p>
-          {err && <p className="mt-3 text-sm text-[#ffb4a8]">{err}</p>}
           <div className="mt-auto mb-[max(30px,env(safe-area-inset-bottom))] grid w-full grid-cols-2 gap-2.5">
             <button type="button" className={LIGHT_BTN} onClick={open} disabled={busy}>
               {busy ? "開けています…" : "タップで開ける"}
@@ -102,6 +113,36 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
               すべて開ける
             </button>
           </div>
+        </div>
+        {/* 開けられなかった（画面案 O01x）。パックは減っていない */}
+        {err && (
+          <div className="absolute inset-x-7 top-[300px] z-10 rounded-[20px] bg-[#181613]/95 px-[22px] pb-[22px] pt-[26px] text-center shadow-[0_0_0_1px_rgba(243,237,226,.16),0_20px_50px_rgba(0,0,0,.5)]">
+            <b className="block font-figure text-[19px] tracking-[0.06em]">開けられませんでした</b>
+            <p className="mb-[18px] mt-3 text-[13px] leading-[1.8] text-[#f3ede2]/75">
+              {err}
+              <br />
+              パックは減っていません。
+            </p>
+            <div className="flex gap-2.5">
+              <button type="button" onClick={onClose} className="h-11 flex-1 rounded-full text-sm font-semibold shadow-[inset_0_0_0_1px_rgba(243,237,226,.3)]">
+                とじる
+              </button>
+              <button type="button" onClick={open} disabled={busy} className="h-11 flex-1 rounded-full bg-[#f3ede2] text-sm font-semibold text-[#15120e]">
+                もう一度
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+
+  if (phase === "burst" && lastGot)
+    return (
+      <div className={DARK} role="dialog" aria-modal="true" aria-label="開いた" onClick={() => setPhase("reveal")}>
+        <div className="absolute inset-0 bg-[radial-gradient(60%_40%_at_50%_46%,rgba(214,178,110,.28),transparent_70%)]" />
+        <div className="absolute inset-x-0 top-[150px] h-[420px] animate-[burst_.9s_ease-out_both] bg-[radial-gradient(50%_50%_at_50%_50%,rgba(255,244,214,.85),rgba(214,178,110,.35)_45%,transparent_72%)]" />
+        <div className="relative mx-auto mt-[196px] w-[150px] animate-[rise_.9s_ease-out_both]">
+          <StickerArt name={lastGot.s.type.name} path={lastGot.s.type.image_path} className="w-[150px] -rotate-4" />
         </div>
       </div>
     );
@@ -124,6 +165,16 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
           <div className="grid flex-1 place-items-center py-6">
             <StickerArt name={lastGot.s.type.name} path={lastGot.s.type.image_path} className="max-h-[280px] w-[250px] drop-shadow-[0_20px_40px_rgba(0,0,0,.5)]" />
           </div>
+          {lastGot.isNew && dexBase.current?.[lastGot.s.type.dex_id] && (() => {
+            const d = dexBase.current![lastGot.s.type.dex_id];
+            const after = d.owned + got.filter((g) => g.isNew && g.s.type.dex_id === lastGot.s.type.dex_id).length;
+            const name = DEXES.find((x) => x.slug === lastGot.s.type.dex_id)?.name ?? "";
+            return (
+              <p className="mb-2 text-xs tracking-[0.08em] opacity-80">
+                {name}図鑑　{after - 1} → <b className="text-[#e9c46a]">{after}</b> / {d.total} 種
+              </p>
+            );
+          })()}
           <p className="mb-6 text-[13px] opacity-80">
             No.{String(lastGot.s.serial_no).padStart(4, "0")} ・ 魅力値 {lastGot.s.type.charm}
             {!lastGot.isNew && "・ダブりは贈ったり、飾ったりできます"}
