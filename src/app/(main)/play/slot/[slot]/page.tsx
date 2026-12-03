@@ -1,9 +1,9 @@
-"use client";
-
-import { useParams } from "next/navigation";
 import { SlotScreen } from "@/screens/play/SlotScreen";
 
-export default function Page() {
-  const { slot } = useParams<{ slot: string }>();
-  return <SlotScreen slot={Number(slot)} />;
+// 台は 1〜3 番だけ。前もって作っておく（開くたびにサーバーで作らない）
+export const dynamicParams = false;
+export const generateStaticParams = () => [1, 2, 3].map((n) => ({ slot: String(n) }));
+
+export default async function Page({ params }: { params: Promise<{ slot: string }> }) {
+  return <SlotScreen slot={Number((await params).slot)} />;
 }

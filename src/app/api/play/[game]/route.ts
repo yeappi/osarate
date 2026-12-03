@@ -5,8 +5,8 @@ import { drawRace, runRace, type CatsState } from "@/minigame/engine/cats";
 import { cryptoRng } from "@/minigame/engine/rng";
 import { FISH, TIERS, basketCasts, cast, drawPond, hook, type PondState } from "@/minigame/engine/pond";
 import { drawTicket, playTicket, type ScratchState } from "@/minigame/engine/scratch";
-import { drawMachine, spinCost, spinNormal, type PachiState } from "@/minigame/engine/pachinko";
-import { drawSlot, playSlot, type SlotState } from "@/minigame/engine/slot";
+import { drawMachine, spinBatch, spinCost, spinNormal, type PachiState } from "@/minigame/engine/pachinko";
+import { drawSlot, playSlot, playSlotBatch, type SlotState } from "@/minigame/engine/slot";
 import { DEFAULT_RTP, DEFAULT_WEIGHTS, drawSetting, rtpOf } from "@/minigame/engine/settings";
 import { createSupabaseAdmin } from "@/server/supabase/admin";
 import { createSupabaseServer } from "@/server/supabase/server";
@@ -17,8 +17,11 @@ import { createSupabaseServer } from "@/server/supabase/server";
  * 4. エンジンで計算 5. _oshi_play_settle で精算（返すのは DB が保存した結果。再送なら前回の結果）
  */
 const GAMES = ["cats", "scratch", "pond", "pachinko", "slot"] as const;
-// パチンコは1回のリクエストで最大何回転まわすか（当たったらそこで止まる）
+// パチンコ（古い1回ずつの窓口）は1回のリクエストで最大何回転まわすか
 const MAX_SPINS = 30;
+// 1000円分（コイン）。パチンコ・スロットはこの単位でまとめて抽選する（SPEC §19-53）
+const BATCH_COINS = 250;
+const SLOT_CREDIT = 50;
 type Game = (typeof GAMES)[number];
 const fail = (status: number, message: string) => NextResponse.json({ ok: false, message }, { status });
 
@@ -66,14 +69,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ game: string }
     return r.error ? fail(400, toUserMessage(r.error.message)) : NextResponse.json({ ok: true });
   }
 
-  if (!["play", "spin", "bait", "cast", "hook"].includes(body.action ?? "")) return fail(400, "やり直してください");
+  if (!["play", "spin", "batch", "bait", "cast", "hook"].includes(body.action ?? "")) return fail(400, "やり直してください");
   const slot = Number(body.slot);
   if (![1, 2, 3].includes(slot)) return fail(400, "やり直してください");
   const unit = (
-    await admin.from("oshi_play_units").select("setting, state, version").eq("user_id", user.id).eq("game", game).eq("slot_no", slot).maybeSingle()
-  ).data as { setting: number; state: State; version: number } | null;
+    await admin.from("oshi_play_units").select("setting, state, version, day").eq("user_id", user.id).eq("game", game).eq("slot_no", slot).maybeSingle()
+  ).data as { setting: number; state: State; version: number; day: string } | null;
   if (!unit) return fail(409, toUserMessage("unit_expired"));
   const rtp = rtpOf(unit.setting, rtpTable);
+  // 今日のこり（回転・ゲーム）。まとめて抽選するときに、上限を超えないように数を決める
+  const capOf = async () => {
+    const cap = Number((settings.play_caps as Record<string, number> | undefined)?.[game] ?? Infinity);
+    const d = (await admin.from("oshi_play_daily").select("used").eq("user_id", user.id).eq("game", game).eq("day", unit.day).maybeSingle()).data as { used: number } | null;
+    return Math.max(0, cap - (d?.used ?? 0));
+  };
 
   let stake = 0,
     payout = 0,
@@ -90,6 +99,34 @@ export async function POST(req: Request, ctx: { params: Promise<{ game: string }
     payout = r.payout;
     nextState = draw(unit.setting, slot); // 遊んだら同じ設定で次のレースに替える
     result = { game, slot, pick, bet, order: r.order, winner: r.winner, odds: st.public.cats[pick].odds, cats: st.public.cats.map((c) => c.name) };
+  } else if (game === "pachinko" && body.action === "batch") {
+    // 1000円分：端数を足して、回せるだけまとめて抽選。当たりは消化まで、残りの回転もそのまま続ける
+    const st = unit.state as PachiState;
+    const cost = spinCost(rtp);
+    const carry = st.secret?.carry ?? 0;
+    const capLeft = await capOf();
+    let n = Math.floor((carry + BATCH_COINS) / cost);
+    stake = BATCH_COINS;
+    if (n > capLeft) {
+      n = capLeft;
+      stake = Math.max(0, Math.ceil(n * cost - carry));
+    }
+    if (n <= 0) return fail(409, toUserMessage("daily_cap"));
+    const r = spinBatch(st, n, rng);
+    payout = r.payout;
+    used = n;
+    nextState = { ...r.next, secret: { carry: carry + stake - n * cost } };
+    result = { game, slot, spins: n, segments: r.segments, total: r.payout, sinceHit: r.next.public.sinceHit };
+  } else if (game === "slot" && body.action === "batch") {
+    // 50枚分のクレジットで打てるだけ。ボーナスで区切る
+    const capLeft = await capOf();
+    if (capLeft <= 0) return fail(409, toUserMessage("daily_cap"));
+    const r = playSlotBatch(unit.state as SlotState, unit.setting, SLOT_CREDIT, capLeft, rng);
+    stake = r.stake;
+    payout = r.payout;
+    used = r.games.length;
+    nextState = r.next;
+    result = { game, slot, credit: SLOT_CREDIT, games: r.games, left: r.payout, total: r.next.public.games, big: r.next.public.big, reg: r.next.public.reg };
   } else if (game === "pachinko") {
     // 通常時を最大 n 回転。1回転の値段は台の設定（＝釘）で決まる。当たったらそこで止めて、当たりの消化まで済ませる
     const n = Math.min(MAX_SPINS, Math.max(1, Math.floor(Number(body.spins) || 1)));

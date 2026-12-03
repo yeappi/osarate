@@ -23,7 +23,7 @@ import { AdminGrant, AdminHome, AdminStickers } from "@/screens/admin/AdminScree
 
 const admin = { "client/queries:useMe": { ...D.ME, wallet: { ...D.ME.wallet, is_admin: true } }, "client/queries:useReports": [], "client/queries:useAllTypes": { stickerTypes: [], bookTypes: [] } };
 
-const spin = { "minigame/queries:useMachineBoard": D.MACHINES, "minigame/queries:useSpinConfig": { cost: 4, max: 10, rateIn: 4, rateOut: 0.25 } };
+const spin = { "minigame/queries:useSpinConfig": { rateIn: 4, rateOut: 0.25 } };
 
 export const SCREENS: Scene[] = [
   { id: "N01", mock: "N01-sticker-tab", path: "/stickers", node: () => <StickersScreen /> },

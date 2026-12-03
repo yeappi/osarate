@@ -97,7 +97,8 @@ export function runChain(spec: PachiSpec, entry: { route: string } | { state: st
 }
 
 export type PachiPublic = { name: string; model: string; sinceHit: number; hitsToday: number };
-export type PachiState = { public: PachiPublic; secret: Record<string, never> };
+/** secret.carry：1000円分で回しきれなかった端数（コイン）。次の1000円分に足す */
+export type PachiState = { public: PachiPublic; secret: { carry?: number } };
 
 export function drawMachine(slot: number): PachiState {
   return { public: { name: `${slot}番台`, model: UMI99.name, sinceHit: 0, hitsToday: 0 }, secret: {} };
@@ -126,6 +127,26 @@ export function spinNormal(st: PachiState, n: number, rng: Rng, spec = UMI99) {
       break;
     }
   }
-  const next: PachiState = { public: { ...st.public, sinceHit: chain ? 0 : since, hitsToday: st.public.hitsToday + (chain?.hits.length ?? 0) }, secret: {} };
+  const next: PachiState = { public: { ...st.public, sinceHit: chain ? 0 : since, hitsToday: st.public.hitsToday + (chain?.hits.length ?? 0) }, secret: st.secret ?? {} };
   return { used, chain, yutime, next, payout: chain?.total ?? 0 };
+}
+
+export type PachiSegment = { used: number; hits: ChainHit[]; total: number; yutime: boolean };
+
+/**
+ * 1000円分ずつの抽選（SPEC §19-53）。n 回転をまとめて抽選する。
+ * 当たったら消化までまとめて、残りの回転はそのまま続ける（持ち玉で打ち続けるのと同じ）。
+ * segments：外れの回転＋（あれば）当たり、を1区切りとして順に並べたもの
+ */
+export function spinBatch(st: PachiState, n: number, rng: Rng, spec = UMI99) {
+  const segments: PachiSegment[] = [];
+  let cur = st, left = n, payout = 0;
+  while (left > 0) {
+    const r = spinNormal(cur, left, rng, spec);
+    segments.push({ used: r.used, hits: r.chain?.hits ?? [], total: r.payout, yutime: r.yutime });
+    payout += r.payout;
+    left -= r.used;
+    cur = r.next;
+  }
+  return { segments, payout, next: cur };
 }

@@ -80,6 +80,11 @@ export function invalidateAll() {
   for (const [key, a] of active) load(key, a.fetcher);
 }
 
+/** 指定のキー（またはその接頭辞）だけ取り直す。遊び場など、表示中の全部を取り直すと重いところで使う */
+export function invalidate(prefixes: string[]) {
+  for (const [key, a] of active) if (prefixes.some((p) => key === p || key.startsWith(p))) load(key, a.fetcher);
+}
+
 /** ログアウト時など */
 export function clearCache() {
   cache.clear();

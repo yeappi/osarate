@@ -9,7 +9,8 @@ import { useUnits } from "@/minigame/useUnits";
 import { Button, Meter, Note, Notice, cx } from "@/ui";
 import { GameFrame, Preparing, useCoins } from "./GameFrame";
 
-type Spin = { used: number; sinceHit: number; yutime: boolean; hits: ChainHit[]; total: number };
+type Seg = { used: number; hits: ChainHit[]; total: number; yutime: boolean };
+type Batch = { spins: number; segments: Seg[] };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const rand = () => 1 + Math.floor(Math.random() * 9);
 const COLOR = (d: number) => (d === 7 ? "#e3262b" : d % 2 ? "#e3262b" : "#3d7be0");
@@ -42,36 +43,57 @@ export function PachinkoScreen({ slot }: { slot: number }) {
     if (unit && since === null) setSince(unit.public.sinceHit);
   }, [unit, since]);
 
+  // 1000円分ずつサーバーでまとめて抽選した結果（SPEC §19-53）。ここから1回転ずつ見せる。
+  // 精算は抽選したときに済んでいる。止めても、残りの回転はここに残って、また打つとそこから続く
+  const pending = useRef<Seg[]>([]);
+  const nextBatch = useRef<Promise<Batch | string> | null>(null);
+  const [rest, setRest] = useState(0);
+  const leftSpins = () => pending.current.reduce((a, s) => a + s.used, 0);
+  const order = () =>
+    play("pachinko", { action: "batch", slot }).then((r) => (r.ok ? (r.result as unknown as Batch) : (r.message ?? "打てませんでした")));
+
   useEffect(() => {
     if (!auto || running.current) return;
     running.current = true;
     void (async () => {
       while (autoRef.current) {
-        const r = await play("pachinko", { action: "spin", slot, spins: 10 });
-        if (!r.ok) {
-          setMsg(r.message ?? "打てませんでした");
-          setAuto(false);
-          break;
+        if (!pending.current.length) {
+          const b = await (nextBatch.current ?? order());
+          nextBatch.current = null;
+          if (typeof b === "string") {
+            setMsg(b);
+            setAuto(false);
+            break;
+          }
+          pending.current = b.segments.map((s) => ({ ...s }));
+          setRest(leftSpins());
         }
-        const res = r.result as unknown as Spin;
-        // 外れの回転を見せる（1回転ずつ数字を回す）
+        const seg = pending.current[0];
+        const hit = seg.hits.length > 0 || seg.yutime;
         const step = fastRef.current ? 90 : 180;
-        const misses = res.hits.length ? res.used - 1 : res.used;
-        for (let i = 0; i < misses && autoRef.current; i++) {
+        // 外れの回転（当たりの1回転は残す）
+        while (seg.used > (hit ? 1 : 0) && autoRef.current) {
           const a = rand(), c = rand();
           setDigits([a, rand(), c === a ? (c % 9) + 1 : c]);
           setSince((s) => (s ?? 0) + 1);
+          seg.used--;
+          setRest(leftSpins());
+          // 残りが少なくなったら、次の1000円分を裏で頼んでおく
+          if (!nextBatch.current && leftSpins() <= 8 && autoRef.current) nextBatch.current = order();
           await sleep(step);
         }
-        if (res.hits.length || res.yutime) {
+        if (!autoRef.current) break;
+        pending.current.shift();
+        setRest(leftSpins());
+        if (hit) {
           // リーチ → 当たり
-          const d = res.hits[0]?.digit ?? 7;
+          const d = seg.hits[0]?.digit ?? 7;
           setDigits([d, rand(), d]);
           await sleep(fastRef.current ? 500 : 1100);
           setDigits([d, d, d]);
           await sleep(fastRef.current ? 300 : 700);
-          setShow({ hits: res.hits, total: res.total, yutime: res.yutime });
-          setWon((v) => v + res.total);
+          setShow({ hits: seg.hits, total: seg.total, yutime: seg.yutime });
+          setWon((v) => v + seg.total);
           setSince(0);
           setAuto(false);
           break;
@@ -121,12 +143,15 @@ export function PachinkoScreen({ slot }: { slot: number }) {
         </div>
       </div>
 
-      <div className="mt-3 flex justify-end text-xs text-ink-2">
-        この台の投資 <b className="ml-1 text-ink">{formatNum(spent)}コイン</b>
+      <div className="mt-3 flex justify-between text-xs text-ink-2">
+        <span>{rest > 0 && <>残り {rest}回転分（精算済み）</>}</span>
+        <span>
+          この台の投資 <b className="ml-1 text-ink">{formatNum(spent)}コイン</b>
+        </span>
       </div>
       {msg && <Notice kind="error" className="mt-3">{msg}</Notice>}
       <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2.5">
-        <Button size="md" kind={auto ? "secondary" : "primary"} className="h-[52px] rounded-l" disabled={!auto && (coins < 20 || left <= 0)} onClick={() => (setMsg(null), setAuto((v) => !v))}>
+        <Button size="md" kind={auto ? "secondary" : "primary"} className="h-[52px] rounded-l" disabled={!auto && !rest && (coins < 250 || left <= 0)} onClick={() => (setMsg(null), setAuto((v) => !v))}>
           {auto ? "止める" : "自動で打つ"}
         </Button>
         <Button size="md" kind={fast ? "primary" : "ghost"} className="h-[52px] rounded-l" onClick={() => setFast((v) => !v)}>
@@ -136,9 +161,9 @@ export function PachinkoScreen({ slot }: { slot: number }) {
           やめる
         </Button>
       </div>
-      <Note className="mt-3">当たったら「右を狙え」の合図。ST中は右打ちで消化します。外れ続けると遊タイムに入ります（当たりから299回転）。</Note>
+      <Note className="mt-3">1000円分（250コイン）ずつまとめて抽選して、そのぶんを回して見せます。当たったら「右を狙え」の合図。ST中は右打ちで消化します。外れ続けると遊タイムに入ります（当たりから299回転）。</Note>
 
-      {show && <HitResult r={show} onClose={() => setShow(null)} />}
+      {show && <HitResult r={show} onClose={() => (setShow(null), setAuto(true))} />}
     </GameFrame>
   );
 }

@@ -105,3 +105,23 @@ export function playSlot(st: SlotState, setting: number, rng: Rng, spec = MYJUG)
   };
   return { role: role?.id ?? null, small: pay, bonus, align, stake, payout, next };
 }
+
+export type SlotGame = { role: string | null; small: number; bonus: "BIG" | "REG" | null; align: number; stake: number; payout: number };
+
+/**
+ * 1000円分ずつの抽選（SPEC §19-53）。credit 枚のクレジットで、打てるだけまとめて抽選する。
+ * 払い出しはクレジットに入って、そのまま打ち続ける。ボーナスが来たら（消化まで済ませて）そこで区切る。
+ * 返す stake / payout は、払った枚数と戻す枚数（credit が足りずに揃えるまでの1枚掛けで割り込んだら、その分も stake）
+ */
+export function playSlotBatch(st: SlotState, setting: number, credit: number, maxGames: number, rng: Rng, spec = MYJUG) {
+  const games: SlotGame[] = [];
+  let cur = st, c = credit;
+  while (c >= spec.betPerGame && games.length < maxGames) {
+    const r = playSlot(cur, setting, rng, spec);
+    games.push({ role: r.role, small: r.small, bonus: r.bonus, align: r.align, stake: r.stake, payout: r.payout });
+    c += r.payout - r.stake;
+    cur = r.next;
+    if (r.bonus) break;
+  }
+  return { games, stake: credit + Math.max(0, -c), payout: Math.max(0, c), next: cur };
+}

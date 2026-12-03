@@ -49,6 +49,9 @@ export function SlotScreen({ slot }: { slot: number }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [fast, setFast] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // 1000円分（50枚）ずつサーバーでまとめて抽選した結果。①を押すたびに1ゲームずつ見せる（SPEC §19-53）
+  const queue = useRef<Game[]>([]);
+  const [credit, setCredit] = useState(0);
   const unit = q.data?.units.find((u) => u.slot === slot);
   const left = q.data ? Math.max(0, (q.data.cap ?? 0) - q.data.used) : 0;
 
@@ -70,14 +73,19 @@ export function SlotScreen({ slot }: { slot: number }) {
       setPhase("spin");
       setStopped(0);
       spinFrom(0);
-      const r = await play("slot", { action: "play", slot });
-      if (!r.ok) {
-        if (timer.current) clearInterval(timer.current);
-        setStopped(3);
-        setPhase("idle");
-        return setMsg(r.message ?? "回せませんでした");
+      if (!queue.current.length) {
+        const r = await play("slot", { action: "batch", slot });
+        if (!r.ok) {
+          if (timer.current) clearInterval(timer.current);
+          setStopped(3);
+          setPhase("idle");
+          return setMsg(r.message ?? "回せませんでした");
+        }
+        queue.current = (r.result as unknown as { games: Game[] }).games;
+        setCredit((r.result as unknown as { credit: number }).credit);
       }
-      const g = r.result as unknown as Game;
+      const g = queue.current.shift()!;
+      setCredit((c) => c - g.stake + (g.bonus ? 0 : g.payout));
       setGame(g);
       setSpent((v) => v + g.stake);
       const l = g.role && LINE[g.role] && g.small > 0 ? LINE[g.role] : missLine();
@@ -117,6 +125,7 @@ export function SlotScreen({ slot }: { slot: number }) {
       stopReel(i, line[i]!);
       if (i === 2) {
         setNote(`${game.bonus} +${formatNum(game.payout)}`);
+        setCredit((c) => c + game.payout);
         setGot((v) => v + game.payout);
         setPhase("idle");
         setGame(null);
@@ -138,6 +147,9 @@ export function SlotScreen({ slot }: { slot: number }) {
       <div className="flex items-center gap-3 text-xs text-ink-3">
         <span className="whitespace-nowrap">
           今日のこり<b className="figure mx-0.5 text-[15px] text-ink">{formatNum(left)}</b>/ {formatNum(q.data.cap ?? 0)}G
+        </span>
+        <span className="whitespace-nowrap">
+          クレジット<b className="figure mx-0.5 text-[15px] text-ink">{Math.max(0, credit)}</b>
         </span>
         <Meter pct={q.data.cap ? (left / q.data.cap) * 100 : 0} className="flex-1" />
       </div>
@@ -165,7 +177,7 @@ export function SlotScreen({ slot }: { slot: number }) {
           <button
             key={label}
             type="button"
-            disabled={i !== active || (phase === "idle" && (coins < 3 || left <= 0))}
+            disabled={i !== active || (phase === "idle" && !queue.current.length && (coins < 50 || left <= 0))}
             onClick={() => void press(i)}
             className={cx(
               "h-[52px] rounded-l text-[15px] font-semibold transition active:scale-[0.97]",
@@ -176,7 +188,7 @@ export function SlotScreen({ slot }: { slot: number }) {
           </button>
         ))}
       </div>
-      <Note className="mt-3">ペカったら、左から3つ押して揃えます。ぶどうやリプレイが出ても、続けて押すとボーナスが揃います。</Note>
+      <Note className="mt-3">50枚ずつクレジットに入れて打ちます（やめても、クレジットの分は持ちコインに戻っています）。ペカったら、左から3つ押して揃えます。</Note>
       <div className="mt-3 flex items-center justify-between text-xs text-ink-2">
         <span>
           この台の投資 <b className="text-ink">{formatNum(spent)}コイン</b>・戻り <b className="text-ink">{formatNum(got)}</b>
