@@ -249,8 +249,8 @@ export const useAllTypes = () =>
       sb().from("oshi_sticker_types").select("*").order("dex_id").order("sort"),
       sb().from("oshi_book_types").select("*").order("id"),
     ]);
-    type ST = { id: number; dex_id: string; name: string; charm: number; issued_count: number; is_active: boolean };
-    type BT = { id: number; name: string; page_count: number; charm: number };
+    type ST = { id: number; dex_id: string; name: string; charm: number; rarity: string; image_path: string | null; issued_count: number; is_active: boolean };
+    type BT = { id: number; name: string; page_count: number; charm: number; theme: string };
     return { stickerTypes: (must(st) as ST[] | null) ?? [], bookTypes: (must(bt) as BT[] | null) ?? [] };
   });
 
