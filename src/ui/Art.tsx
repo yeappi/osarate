@@ -2,8 +2,9 @@ import { stickerImageUrl } from "@/domain/sticker-image";
 import { cx } from "./cx";
 
 /** シールの絵。画像がないものは名前の丸で代用。影つき */
-export function StickerArt({ name, path, className, style, gray }: { name: string; path: string | null | undefined; className?: string; style?: React.CSSProperties; gray?: boolean }) {
-  const url = stickerImageUrl(path ?? null);
+/** 一覧・小さく見せる所は thumb（アプリ同梱の公式シールは 256px の軽い版がある） */
+export function StickerArt({ name, path, className, style, gray, thumb }: { name: string; path: string | null | undefined; className?: string; style?: React.CSSProperties; gray?: boolean; thumb?: boolean }) {
+  const url = stickerImageUrl(path ?? null, thumb);
   if (!url)
     return (
       <span className={cx("grid aspect-square w-[70%] place-items-center rounded-full bg-fill p-1.5 text-center text-[11px] text-ink-2", className)} style={style}>

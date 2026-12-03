@@ -42,3 +42,10 @@
 `node scripts/preview/render.mjs [画面ID...]` で `/tmp/preview/<ID>.png`（左：画面案、右：本物の画面に見本データを入れたもの）ができる。
 見本データは `scripts/preview/data.ts`、画面の一覧は `scripts/preview/screens.tsx`。画面を作ったら一覧に足して見比べる。
 デザインボードの場所は環境変数 `BOARD`（既定 `/home/claude/design-board/projects/oshirate`）。
+
+## 共通の画面部品（screens 内）
+
+- `screens/book/StickerEditor` — シールを貼る編集画面。名刺（`me/BoardEditScreen`）とシール帳（`book/BookScreen`）が共用する。`?add=<シールID>` で選んだ状態から始まる
+- `screens/stickers/OpenFlow` — 開封の流れ（O01〜O05）。バッグから呼ぶ
+- `screens/admin/kit` — 運営の画面の枠と入力欄（M01〜M07）
+- 一覧の小さな絵は `StickerArt thumb`（`public/stickers/t/*.webp`。作り直しは `scripts/make-thumbs.py`）

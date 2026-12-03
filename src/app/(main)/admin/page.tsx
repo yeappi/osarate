@@ -1,5 +1,7 @@
 "use client";
 
-import { AdminScreen } from "@/screens/admin/AdminScreen";
+import { AdminHome } from "@/screens/admin/AdminScreens";
 
-export default AdminScreen;
+export default function Page() {
+  return <AdminHome />;
+}

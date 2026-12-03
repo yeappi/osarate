@@ -92,7 +92,7 @@ export function PrizesScreen() {
           return (
             <Row
               key={p.id}
-              lead={<span className="flex h-14 w-14 flex-none items-center justify-center rounded-m bg-tile p-2">{p.sticker_type ? <StickerArt name={name} path={p.sticker_type.image_path} /> : <span className="text-[10px] text-ink-3">シール帳</span>}</span>}
+              lead={<span className="flex h-14 w-14 flex-none items-center justify-center rounded-m bg-tile p-2">{p.sticker_type ? <StickerArt thumb name={name} path={p.sticker_type.image_path} /> : <span className="text-[10px] text-ink-3">シール帳</span>}</span>}
               title={name}
               sub={sub}
               trail={

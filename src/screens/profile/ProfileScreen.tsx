@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { follow as followAction } from "@/client/mutations";
-import { fetchDex, useBooks, useFollowStats, useMe, useSetting, useShowcase } from "@/client/queries";
+import { fetchDex, useBookCovers, useBooks, useFollowStats, useMe, useSetting, useShowcase, useWeekGain } from "@/client/queries";
 import { useQuery } from "@/client/store";
 import { DEXES } from "@/config/app";
 import { formatNum } from "@/domain/format";
@@ -62,6 +62,7 @@ function Board({
   const [bonus, setBonus] = useState(false);
   const [menu, setMenu] = useState(false);
   const doFollow = useAction(followAction);
+  const gain = useWeekGain(profile.user_id);
   const toast = useToast();
   useEffect(() => {
     const el = ref.current;
@@ -71,11 +72,27 @@ function Board({
     return () => ro.disconnect();
   }, []);
   const scale = w / canvas.w;
+  // 名刺をととのえたあとは、最後に飾ったシールを少しのあいだ目立たせる（?hl=）
+  const [hl, setHl] = useState<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("hl");
+    if (!id) return;
+    setHl(id);
+    const t = setTimeout(() => setHl(null), 2600);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
     <section ref={ref} aria-label={`${profile.display_name}の名刺`} className="relative h-[calc(100dvh-64px-max(20px,env(safe-area-inset-bottom)))] min-h-[600px] overflow-hidden bg-surface">
       {background.map((b) => (
-        <StickerArt key={b.sticker_id} name={b.name} path={b.image_path} className="absolute max-h-none max-w-none" style={{ left: b.x * scale, top: b.y * scale, width: b.w * scale }} />
+        <StickerArt
+          thumb
+          key={b.sticker_id}
+          name={b.name}
+          path={b.image_path}
+          className={cx("absolute max-h-none max-w-none", hl === b.sticker_id && "rounded-lg outline-2 outline-offset-4 outline-ink outline-dashed")}
+          style={{ left: b.x * scale, top: b.y * scale, width: b.w * scale }}
+        />
       ))}
 
       <header className={cx("absolute inset-x-0 top-0 z-[5] flex h-14 items-center justify-between pr-2.5", isSelf ? "pl-[18px]" : "pl-1")}>
@@ -105,7 +122,15 @@ function Board({
       </header>
 
       <div className="absolute inset-x-0 top-[30%] z-[4] flex flex-col items-center text-center">
-        <Avatar name={profile.display_name} url={profile.avatar_url} size={92} ring="card" />
+        <div className="relative">
+          <Avatar name={profile.display_name} url={profile.avatar_url} size={92} ring="card" />
+          {/* はじめての日（画面案 H01）：まだ何も飾っていない */}
+          {isSelf && background.length === 0 && (
+            <Link href="/me/edit" aria-label="シールを飾る" className="absolute left-[116px] top-1 grid h-16 w-16 rotate-6 place-items-center rounded-[10px] border-[1.5px] border-dashed border-ink-3 text-2xl text-ink-3">
+              +
+            </Link>
+          )}
+        </div>
         <div className="mt-4 font-figure text-[30px] font-semibold leading-tight tracking-[0.02em]">{profile.display_name}</div>
         <div className="mt-2 flex items-center gap-3 text-[13px] text-ink-2">
           <span>@{profile.handle}</span>
@@ -147,11 +172,19 @@ function Board({
             <div key={label} className={cx("flex flex-col items-center", i > 0 && "border-l border-hair")}>
               <span className="text-xs tracking-[0.08em] text-ink-2">{label}</span>
               <span className="figure text-[28px] leading-[1.15]">{formatNum(v)}</span>
+              {gain.data && <span className="mt-0.5 text-[11px] text-ink-3">今週 +{formatNum(i === 0 ? gain.data.charm : gain.data.support)}</span>}
             </div>
           ))}
         </div>
       </div>
 
+      {isSelf && background.length === 0 && (
+        <div className="absolute inset-x-0 top-[calc(30%+300px)] z-[4] flex justify-center">
+          <Button href="/me/edit" size="sm" className="h-10 px-5">
+            最初のシールを飾る
+          </Button>
+        </div>
+      )}
       <a href="#rest" className="absolute inset-x-0 bottom-3.5 z-[4] flex flex-col items-center gap-0.5 text-[11px] text-ink-3">
         <span>シール帳と図鑑</span>
         <Icon name="down" size={18} />
@@ -195,7 +228,7 @@ function Rest({ profile, isSelf, following, followers }: { profile: PublicProfil
           <div className="grid grid-cols-3 gap-2.5">
             {favs.slice(0, 3).map((f) => (
               <div key={f.sticker_id} className="flex aspect-square items-center justify-center overflow-hidden rounded-m bg-paper-2 p-3.5">
-                <StickerArt name={f.name} path={f.image_path} />
+                <StickerArt thumb name={f.name} path={f.image_path} />
               </div>
             ))}
           </div>

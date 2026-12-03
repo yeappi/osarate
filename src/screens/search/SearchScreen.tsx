@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useFollowing, useMe, useRanking, useSearch } from "@/client/queries";
+import { useFollowerCounts, useFollowing, useMe, useNewProfiles, useRanking, useSearch } from "@/client/queries";
 import { RANKING_PERIODS } from "@/config/app";
 import { formatNum } from "@/domain/format";
 import { Screen } from "@/shell/Screen";
@@ -16,7 +16,7 @@ export function SearchScreen() {
   const uid = me.data?.userId ?? null;
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
-  const [chip, setChip] = useState<"charm" | "support" | "following">("charm");
+  const [chip, setChip] = useState<"charm" | "support" | "new" | "following">("charm");
   const [period, setPeriod] = useState<string>("week");
 
   return (
@@ -50,6 +50,7 @@ export function SearchScreen() {
             items={[
               { value: "charm", label: "魅力値" },
               { value: "support", label: "応援力" },
+              { value: "new", label: "新しい名刺" },
               { value: "following", label: "フォロー中" },
             ]}
             value={chip}
@@ -57,6 +58,8 @@ export function SearchScreen() {
           />
           {chip === "following" ? (
             <Following uid={uid} />
+          ) : chip === "new" ? (
+            <NewCards />
           ) : (
             <section className="mt-3.5">
               <SectionHead title={`${HEAD[period]}のランキング`} aside={<TextTabs items={RANKING_PERIODS.map((p) => ({ value: p.key, label: p.label }))} value={period} onChange={setPeriod} />} />
@@ -69,7 +72,7 @@ export function SearchScreen() {
   );
 }
 
-const Person = ({ p, n, value, me }: { p: Who; n?: number; value?: number; me?: boolean }) => (
+const Person = ({ p, n, value, me, followers }: { p: Who; n?: number; value?: number; me?: boolean; followers?: number }) => (
   <Row
     href={`/u/${p.handle}`}
     className={me ? "bleed gutter bg-fill" : undefined}
@@ -85,20 +88,21 @@ const Person = ({ p, n, value, me }: { p: Who; n?: number; value?: number; me?: 
         {me && <small className="ml-1.5 text-[11px] font-normal text-ink-3">あなた</small>}
       </>
     }
-    sub={`@${p.handle}`}
+    sub={followers === undefined ? `@${p.handle}` : `@${p.handle}・フォロワー ${formatNum(followers)}`}
     trail={value !== undefined && <Figure>{formatNum(value)}</Figure>}
   />
 );
 
 function Results({ q }: { q: string }) {
   const users = useSearch(q);
+  const counts = useFollowerCounts((users.data ?? []).map((u) => u.user_id));
   if (!users.data) return <Loading error={users.error} />;
   if (users.data.length === 0) return <Empty title="見つかりませんでした" body="名前や @ハンドルを、もう一度たしかめてください。" />;
   return (
     <section className="mt-[18px]">
       <SectionHead title={`「${q}」の結果`} aside={`${users.data.length}人`} />
       {users.data.map((u) => (
-        <Person key={u.user_id} p={u} />
+        <Person key={u.user_id} p={u} followers={counts.data?.[u.user_id]} />
       ))}
     </section>
   );
@@ -106,12 +110,26 @@ function Results({ q }: { q: string }) {
 
 function Following({ uid }: { uid: string | null }) {
   const users = useFollowing(uid);
+  const counts = useFollowerCounts((users.data ?? []).map((u) => u.user_id));
   if (!users.data) return <Loading error={users.error} />;
   if (users.data.length === 0) return <Empty title="まだ誰もフォローしていません" body="ランキングや検索から、気になる名刺を見つけよう。" />;
   return (
     <section className="mt-3.5">
       {users.data.map((u) => (
-        <Person key={u.user_id} p={u} />
+        <Person key={u.user_id} p={u} followers={counts.data?.[u.user_id]} />
+      ))}
+    </section>
+  );
+}
+
+function NewCards() {
+  const users = useNewProfiles(true);
+  if (!users.data) return <Loading error={users.error} />;
+  return (
+    <section className="mt-3.5">
+      <SectionHead title="新しい名刺" aside="最近はじめた人" />
+      {users.data.map((u) => (
+        <Person key={u.user_id} p={u} followers={u.followers} />
       ))}
     </section>
   );
@@ -119,6 +137,7 @@ function Following({ uid }: { uid: string | null }) {
 
 function Ranking({ metric, period, me }: { metric: string; period: string; me: string | null }) {
   const rows = useRanking(metric, period, me);
+  const counts = useFollowerCounts((rows.data ?? []).filter((r) => r.rnk <= 100).map((r) => r.user_id));
   if (!rows.data) return <Loading error={rows.error} />;
   if (rows.data.length === 0) return <Empty title="まだランキングがありません" body="シールを贈ったり、もらったりすると載ります。" />;
   const mine = rows.data.find((r) => r.user_id === me);
@@ -127,7 +146,7 @@ function Ranking({ metric, period, me }: { metric: string; period: string; me: s
       {rows.data
         .filter((r) => r.rnk <= 100)
         .map((r) => (
-          <Person key={r.user_id} p={r} n={r.rnk} value={r.value} me={r.user_id === me} />
+          <Person key={r.user_id} p={r} n={r.rnk} value={r.value} me={r.user_id === me} followers={counts.data?.[r.user_id]} />
         ))}
       {mine && mine.rnk > 100 && (
         <div className="fixed inset-x-0 bottom-[calc(64px+max(20px,env(safe-area-inset-bottom)))] z-20 mx-auto flex max-w-[430px] items-center gap-3 border-t border-hair bg-paper-2 px-5 py-2.5">

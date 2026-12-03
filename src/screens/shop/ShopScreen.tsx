@@ -41,7 +41,7 @@ export function ShopScreen() {
                   l.sticker_type ? (
                     <Tile
                       key={l.id}
-                      href={`/shop/${l.id}`}
+                      href={`/shop/item?id=${l.id}`}
                       name={listingName(l)}
                       image={l.sticker_type.image_path}
                       badge={soldOut(l) ? "売り切れ" : limitLabel(l)}
@@ -49,7 +49,7 @@ export function ShopScreen() {
                       sub={`${formatNum(l.price)}pt`}
                     />
                   ) : (
-                    <Link key={l.id} href={`/shop/${l.id}`} className="flex flex-col gap-1.5">
+                    <Link key={l.id} href={`/shop/item?id=${l.id}`} className="flex flex-col gap-1.5">
                       <BookCover color={bookColor(l.book_type?.theme, l.id)} />
                       <b className="text-center text-[11px] font-semibold">{listingName(l)}</b>
                       <span className="-mt-[3px] text-center font-figure text-xs text-ink-2">{formatNum(l.price)}pt</span>
@@ -70,9 +70,9 @@ function Feature({ l }: { l: Listing }) {
   const left = stockLeft(l);
   const limit = limitLabel(l);
   return (
-    <Link href={`/shop/${l.id}`} className="flex h-[190px] items-center gap-3.5 overflow-hidden rounded-l bg-surface px-5 shadow-hair active:scale-[0.99]">
+    <Link href={`/shop/item?id=${l.id}`} className="flex h-[190px] items-center gap-3.5 overflow-hidden rounded-l bg-surface px-5 shadow-hair active:scale-[0.99]">
       <div className="grid h-[150px] w-[130px] flex-none place-items-center">
-        {l.sticker_type ? <StickerArt name={listingName(l)} path={l.sticker_type.image_path} /> : <BookCover color={bookColor(l.book_type?.theme, l.id)} className="w-[96px]" />}
+        {l.sticker_type ? <StickerArt thumb name={listingName(l)} path={l.sticker_type.image_path} /> : <BookCover color={bookColor(l.book_type?.theme, l.id)} className="w-[96px]" />}
       </div>
       <div className="min-w-0">
         <span className="mb-1.5 block text-xs text-ink-3">限定{limit && !limit.startsWith("のこり") ? `・${limit}` : ""}</span>

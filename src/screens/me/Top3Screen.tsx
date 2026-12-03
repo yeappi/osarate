@@ -43,7 +43,7 @@ export function Top3Screen() {
                 onClick={() => toggle(chosen, s.id, setTop3)}
                 className={cx("relative flex aspect-square items-center justify-center overflow-hidden rounded-m bg-tile p-2.5", n >= 0 && "shadow-[inset_0_0_0_2px_var(--t-ink)]", n < 0 && chosen.length >= 3 && "opacity-40")}
               >
-                <StickerArt name={s.type.name} path={s.type.image_path} />
+                <StickerArt thumb name={s.type.name} path={s.type.image_path} />
                 {n >= 0 && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-ink text-[11px] font-bold text-surface">{n + 1}</span>}
               </button>
             );

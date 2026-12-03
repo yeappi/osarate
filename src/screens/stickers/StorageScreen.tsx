@@ -54,7 +54,7 @@ export function StorageScreen() {
               <Button kind="secondary" href={books.data?.[0] ? `/stickers/books/${books.data[0].id}?edit=1` : "/stickers"}>
                 シール帳に貼る
               </Button>
-              <Button href={`/give/${sel.s.id}?kind=present${q}`}>プレゼントする</Button>
+              <Button href={`/give?id=${sel.s.id}&kind=present${q}`}>プレゼントする</Button>
             </ButtonPair>
           </div>
         )}

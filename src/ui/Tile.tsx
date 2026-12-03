@@ -29,7 +29,7 @@ export function Tile({ name, image, badge, badgeSolid, sub, off, selected, href,
     <>
       <div className={cx("relative grid aspect-square place-items-center rounded-m bg-tile", selected && "shadow-[inset_0_0_0_2px_var(--t-primary)]")}>
         <span className="absolute inset-[15%] flex items-center justify-center">
-          <StickerArt name={name} path={image} gray={off} className="max-h-full max-w-full" />
+          <StickerArt thumb name={name} path={image} gray={off} className="max-h-full max-w-full" />
         </span>
         {badge && (
           <span className={cx("absolute left-1.5 top-1.5 rounded-full px-[7px] py-px text-[10px] tracking-[0.04em]", badgeSolid ? "bg-ink text-surface" : "text-ink-2 shadow-hair")}>{badge}</span>

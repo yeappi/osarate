@@ -332,3 +332,29 @@ export type MailStatus = {
   /** メールの確認待ちで取っておいている景品（コインは引いてある） */
   hold: { listing_id: number; price: number; name: string; created_at: string } | null;
 };
+
+// ---------------------------------------------------------------- 画面に添える数字（SPEC §19-54）
+
+/** 人の一覧に添えるフォロワー数（user_id → 人数） */
+export const useFollowerCounts = (ids: string[]) =>
+  useQuery(ids.length ? `followers:${[...ids].sort().join(",")}` : null, async () => {
+    const rows = (must(await sb().rpc("oshi_follower_counts", { p_ids: ids })) as { user_id: string; followers: number }[] | null) ?? [];
+    return Object.fromEntries(rows.map((r) => [r.user_id, Number(r.followers)])) as Record<string, number>;
+  });
+
+export type NewProfile = { user_id: string; handle: string; display_name: string; avatar_url: string | null; followers: number; created_at: string };
+/** 新しい名刺（最近はじめた人から） */
+export const useNewProfiles = (on: boolean) =>
+  useQuery(on ? "newprofiles" : null, async () => (must(await sb().rpc("oshi_new_profiles", { p_limit: 30 })) as NewProfile[] | null) ?? []);
+
+/** 名刺の「今週 +○」 */
+export const useWeekGain = (userId: string | null) =>
+  useQuery(userId ? `weekgain:${userId}` : null, async () => (must(await sb().rpc("oshi_week_gain", { p_user: userId })) as { charm: number; support: number } | null) ?? { charm: 0, support: 0 });
+
+export type BookCover = { book_id: string; placed: number; stickers: { name: string; image: string | null; x: number; y: number; w: number }[] };
+/** シール帳の表紙（貼った枚数と、1ページ目のシール3枚。位置はページに対する%） */
+export const useBookCovers = (ownerId: string | null) =>
+  useQuery(ownerId ? `bookcovers:${ownerId}` : null, async () => {
+    const rows = (must(await sb().rpc("oshi_book_covers", { p_owner: ownerId })) as BookCover[] | null) ?? [];
+    return Object.fromEntries(rows.map((r) => [r.book_id, { ...r, placed: Number(r.placed) }])) as Record<string, BookCover>;
+  });

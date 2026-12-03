@@ -29,7 +29,7 @@ export function BookCover({ color, stickers = [], className }: { color: string; 
   return (
     <div className={cx("relative aspect-[3/4] overflow-hidden rounded-[3px_6px_6px_3px] shadow-cover", className)} style={{ background: color }}>
       {stickers.map((s, i) => (
-        <StickerArt key={i} name={s.name} path={s.image} className="absolute max-h-none max-w-none" style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, transform: s.r ? `rotate(${s.r}deg)` : undefined }} />
+        <StickerArt thumb key={i} name={s.name} path={s.image} className="absolute max-h-none max-w-none" style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, transform: s.r ? `rotate(${s.r}deg)` : undefined }} />
       ))}
     </div>
   );

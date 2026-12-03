@@ -10,7 +10,7 @@ import { Loading } from "@/ui";
 // ログインが要る画面の枠。中身の上（ヘッダー）は各画面の <Screen> が描く
 // ログインしていなくても見られる画面（シェアされた名刺・図鑑・シール帳）
 // 下のメニューを出さない画面（全画面で作業する・下に操作の帯がある）
-const NO_NAV = /^\/(me\/edit|shop\/\d+|give\/|play\/(cats|scratch|pond|pachinko|slot)\/)/;
+const NO_NAV = /^\/(me\/edit|shop\/item|give\/?$|play\/(cats|scratch|pond|pachinko|slot)\/)/;
 const PUBLIC_PATH = /^\/(u\/[^/]+(\/dex\/[^/]+)?|stickers\/books\/[^/]+)\/?$/;
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {

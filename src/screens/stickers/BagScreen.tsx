@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { openSticker } from "@/client/mutations";
 import { useMe, useStickers, useStorage, useUnreadGifts } from "@/client/queries";
 import { groupByType } from "@/domain/group";
 import type { Sticker } from "@/domain/types";
 import { Screen } from "@/shell/Screen";
-import { Button, ButtonPair, Confirm, Empty, Icon, Loading, Notice, Pack, cx, useAction } from "@/ui";
+import { Button, ButtonPair, Empty, Icon, Loading, Pack, cx } from "@/ui";
 import { BagTabs } from "./BagTabs";
-import { OpenReveal } from "./OpenReveal";
+import { OpenFlow } from "./OpenFlow";
 
 /** バッグ（画面案 N02・N02e・O01〜O05）：未開封のパックを選んで、開ける か 贈る */
 export function BagScreen() {
@@ -20,25 +19,12 @@ export function BagScreen() {
   const storage = useStorage(uid);
   const groups = groupByType(sealed.data ?? [], (x) => (x.gifted ? "g" : ""));
   const [selKey, setSelKey] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState(false);
-  const [opened, setOpened] = useState<Sticker | null>(null);
-  const [count, setCount] = useState(0);
-  const open = useAction(openSticker);
+  const [flow, setFlow] = useState<Sticker[] | null>(null);
   const sel = groups.find((g) => g.first.id === selKey) ?? groups[0];
   const s = sel?.first;
   const short = (n: string) => n.replace(/のパック$/, "").slice(0, 8);
-
-  const doOpen = async (target = s) => {
-    if (!target) return;
-    const r = await open.run({ stickerId: target.id });
-    setConfirm(false);
-    if (r?.ok) {
-      setOpened(target);
-      setCount((c) => c + 1);
-      setSelKey(null);
-    }
-  };
-  const next = (sealed.data ?? []).find((x) => x.id !== opened?.id);
+  // 選んだパックから開けて、続けて残りも開けられる（画面案 O01〜O05）
+  const startOpen = () => s && setFlow([s, ...(sealed.data ?? []).filter((x) => x.id !== s.id)]);
 
   return (
     <Screen title="バッグ" back="/stickers">
@@ -61,16 +47,15 @@ export function BagScreen() {
               </button>
             ))}
           </div>
-          {open.result && !open.result.ok && <Notice kind="error" className="mt-4">{open.result.message}</Notice>}
           {s && (
             <ButtonPair className="mt-4">
-              <Button onClick={() => setConfirm(true)}>{short(s.type.name)}を開ける</Button>
+              <Button onClick={startOpen}>{short(s.type.name)}を開ける</Button>
               {s.gifted ? (
                 <Button kind="secondary" disabled>
                   もらったギフトは贈れません
                 </Button>
               ) : (
-                <Button kind="secondary" href={`/give/${s.id}?kind=gift`}>
+                <Button kind="secondary" href={`/give?id=${s.id}&kind=gift`}>
                   {short(s.type.name)}を贈る
                 </Button>
               )}
@@ -86,24 +71,7 @@ export function BagScreen() {
         </Link>
       )}
 
-      <Confirm
-        open={confirm}
-        title={`${s?.type.name ?? ""}を開けますか？`}
-        body="開けると戻せません。ギフトにも使えなくなります（プレゼントはできます）。"
-        okLabel="開ける"
-        busy={open.pending}
-        onOk={() => doOpen()}
-        onCancel={() => setConfirm(false)}
-      />
-      {opened && (
-        <OpenReveal
-          sticker={opened}
-          index={count}
-          total={count + (sealed.data?.length ?? 0)}
-          onNext={next ? () => doOpen(next) : undefined}
-          onClose={() => (setOpened(null), setCount(0))}
-        />
-      )}
+      {flow && <OpenFlow queue={flow} onClose={() => (setFlow(null), setSelKey(null))} />}
     </Screen>
   );
 }

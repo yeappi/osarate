@@ -1,16 +1,15 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { placeSticker, presentBook, removeSticker, toggleBookLike } from "@/client/mutations";
 import { useBook, useBookLikes, useMe, useStorage } from "@/client/queries";
-import { placeCentered } from "@/domain/canvas";
 import { Screen } from "@/shell/Screen";
 import { Button, Empty, Icon, Loading, Note, Notice, Sheet, bookColor, cx, useAction, useToast } from "@/ui";
 import { RecipientField, useRecipient } from "../gift/Recipient";
 import { shareUrl } from "../profile/share";
 import { Canvas } from "./Canvas";
-import { Tray } from "./Tray";
+import { StickerEditor, type EditItem } from "./StickerEditor";
 
 /**
  * シール帳（画面案 B01 見る・B02 はる・B03 貼った）
@@ -23,13 +22,13 @@ export function BookScreen({ id }: { id: string }) {
   const editable = !!book.data && me.data?.userId === book.data.book.owner_id;
   const storage = useStorage(editable ? me.data!.userId : null);
   const likes = useBookLikes(id, me.data?.userId ?? null);
-  const startEdit = useSearchParams().get("edit") === "1";
+  const params = useSearchParams();
+  const startEdit = params.get("edit") === "1";
+  const addId = params.get("add");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
-  const [pending, start] = useTransition();
+  const [hl, setHl] = useState<string | null>(null);
   const toast = useToast();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(350);
@@ -39,10 +38,15 @@ export function BookScreen({ id }: { id: string }) {
     const ro = new ResizeObserver(() => setWidth(Math.min(el.clientWidth, 400)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [book.data]);
+  }, [book.data, editing]);
   useEffect(() => {
-    if (startEdit && editable) setEditing(true);
-  }, [startEdit, editable]);
+    if ((startEdit || addId) && editable) setEditing(true);
+  }, [startEdit, addId, editable]);
+  useEffect(() => {
+    if (!hl) return;
+    const t = setTimeout(() => setHl(null), 2600);
+    return () => clearTimeout(t);
+  }, [hl]);
 
   if (book.data === undefined) return <Screen title="シール帳" back="/stickers"><Loading error={book.error} /></Screen>;
   if (book.data === null)
@@ -54,23 +58,61 @@ export function BookScreen({ id }: { id: string }) {
   const { book: b, items } = book.data;
   const canvas = { w: b.type.page_w, h: b.type.page_h };
   const tray = (storage.data ?? []).map((s) => ({ sticker_id: s.id, name: s.type.name, image_path: s.type.image_path, w: s.type.width, h: s.type.height }));
-  const pickedItem = tray.find((s) => s.sticker_id === picked) ?? items.find((i) => i.sticker_id === picked) ?? null;
-  const pickedPlaced = !!items.find((i) => i.sticker_id === picked);
 
-  const run = (fn: () => Promise<{ ok: boolean; message: string } | null>) =>
-    start(async () => {
-      const r = await fn();
-      setMsg(r?.ok ? null : (r?.message ?? "うまくいきませんでした。もう一度押してください。"));
-      if (r?.ok) setPicked(null);
-    });
-  const onTap = (x: number, y: number) => {
-    if (!editing || !picked || !pickedItem) return;
-    const pos = placeCentered(x, y, { w: pickedItem.w, h: pickedItem.h }, canvas);
-    if (!pos) return setMsg("このシールはページより大きいため貼れません");
-    run(() => placeSticker({ stickerId: picked, bookId: b.id, page, ...pos }));
+  // 保存：はじめの並びとの差だけ送る（貼る・動かす＝placeSticker、はがす＝removeSticker）
+  const save = async (next: EditItem[], last: EditItem | null) => {
+    const before = new Map(items.map((i) => [i.sticker_id, i]));
+    for (const it of next) {
+      const p = before.get(it.sticker_id);
+      if (p && p.x === it.x && p.y === it.y && p.page === it.page) continue;
+      const r = await placeSticker({ stickerId: it.sticker_id, bookId: b.id, page: it.page, x: it.x, y: it.y });
+      if (!r?.ok) return r?.message ?? "保存できませんでした。もう一度押してください";
+    }
+    const keep = new Set(next.map((i) => i.sticker_id));
+    for (const p of items)
+      if (!keep.has(p.sticker_id)) {
+        const r = await removeSticker(p.sticker_id);
+        if (!r?.ok) return r?.message ?? "保存できませんでした。もう一度押してください";
+      }
+    setEditing(false);
+    if (last) {
+      setPage(last.page);
+      setHl(last.sticker_id);
+      toast(`${b.type.name} ${last.page}ページ目に貼りました`);
+    } else toast("保存しました");
+    return null;
   };
 
-  const right = !editing && (
+  if (editing)
+    return (
+      <StickerEditor
+        title={b.type.name}
+        canvas={canvas}
+        color={bookColor(b.type.theme)}
+        dotted
+        pageCount={b.type.page_count}
+        startPage={page}
+        initial={items}
+        candidates={tray}
+        initialPick={addId}
+        trayTitle="このページに貼る"
+        emptyTray={
+          <>
+            <b className="mb-2.5 block text-ink">貼れるシールがまだありません</b>
+            <span className="grid grid-cols-2 gap-2.5">
+              <Button href="/bag">未開封を開ける</Button>
+              <Button href="/shop" kind="secondary">
+                SHOPで探す
+              </Button>
+            </span>
+          </>
+        }
+        onCancel={() => setEditing(false)}
+        onSave={save}
+      />
+    );
+
+  const right = (
     <span className="flex items-center">
       <button
         type="button"
@@ -88,27 +130,15 @@ export function BookScreen({ id }: { id: string }) {
   );
 
   return (
-    <Screen title={b.type.name} back={editing ? undefined : "/stickers"} balance="none" right={right}>
-      {editing && (
-        <div className="bleed gutter -mt-1.5 mb-3 flex h-12 items-center justify-between border-b border-hair">
-          <span className="text-[13px] text-ink-2">
-            {page} / {b.type.page_count} ページ
-          </span>
-          <Button size="sm" onClick={() => (setEditing(false), setPicked(null))}>
-            おわる
-          </Button>
-        </div>
-      )}
-      <div ref={box} className={cx("flex justify-center", editing && "pb-[150px]")}>
+    <Screen title={b.type.name} back="/stickers" balance="none" right={right}>
+      <div ref={box} className="flex justify-center">
         <Canvas
           canvas={canvas}
           items={items.filter((i) => i.page === page)}
           width={width}
           color={bookColor(b.type.theme)}
           dotted
-          selectedId={picked}
-          onTap={editing ? onTap : undefined}
-          onItemTap={editing ? (sid) => setPicked(picked === sid ? null : sid) : undefined}
+          selectedId={hl}
           className="rounded-[3px_8px_8px_3px] shadow-[inset_8px_0_0_rgba(0,0,0,0.06),0_14px_34px_rgba(43,39,34,0.14)]"
         />
       </div>
@@ -125,29 +155,12 @@ export function BookScreen({ id }: { id: string }) {
         </button>
       </div>
 
-      {editable && !editing && (
+      {editable && (
         <>
           <Button size="lg" className="mt-4" onClick={() => setEditing(true)}>
             シールをはる
           </Button>
           <Note className="text-center">このシール帳の帳面は「{b.type.name}」で決まっています</Note>
-        </>
-      )}
-      {editing && (
-        <>
-          <p className="mt-1 text-center text-xs text-ink-2">
-            {picked ? (pickedPlaced ? "移動先を押すか、「はがす」" : "貼る場所を押してください") : "下からシールを選ぶか、貼ってあるシールを押す"}
-            {pending && "（保存中…）"}
-          </p>
-          {picked && pickedPlaced && (
-            <div className="mt-2 flex justify-center">
-              <Button kind="ghost" size="sm" disabled={pending} onClick={() => run(() => removeSticker(picked))}>
-                はがす（保管に戻す）
-              </Button>
-            </div>
-          )}
-          {msg && <Notice kind="error" className="mt-3">{msg}</Notice>}
-          <Tray title="このページに貼る" note={`貼っていない ${tray.length} 枚`} stickers={tray} picked={picked} onPick={setPicked} empty="貼れるシールがありません。パックを開けると、ここに出ます。" />
         </>
       )}
 

@@ -64,7 +64,7 @@ export function Canvas({
             }}
           >
             {pad > 0 && <span aria-hidden className="absolute" style={{ inset: -pad }} />}
-            <StickerArt name={it.name} path={it.image_path} className="max-h-none max-w-none object-contain" style={{ width: it.w * scale, height: it.h * scale }} />
+            <StickerArt thumb name={it.name} path={it.image_path} className="max-h-none max-w-none object-contain" style={{ width: it.w * scale, height: it.h * scale }} />
           </button>
         );
       })}
