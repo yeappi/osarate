@@ -11,6 +11,7 @@ export type StickerType = {
   price_override: number | null;
   kind: "basic" | "special";
   rarity: string;
+  category?: string;
 };
 
 export type BookType = {

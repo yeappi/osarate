@@ -26,15 +26,6 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
   const books = useBooks(uid);
   const owned = useRef<Set<number> | null>(null);
   if (!owned.current && opened.data) owned.current = new Set(opened.data.map((s) => s.type_id));
-  // 図鑑の進み具合（開ける前の数を覚えておく。開けるたびに取り直されるので）
-  const dexMain = useDex(uid, "main");
-  const dexElite = useDex(uid, "elite");
-  const dexBase = useRef<Record<string, { owned: number; total: number }> | null>(null);
-  if (!dexBase.current && dexMain.data && dexElite.data)
-    dexBase.current = {
-      main: { owned: dexMain.data.filter((e) => e.owned).length, total: dexMain.data.length },
-      elite: { owned: dexElite.data.filter((e) => e.owned).length, total: dexElite.data.length },
-    };
   const [i, setI] = useState(0);
   const [got, setGot] = useState<Got[]>([]);
   const [phase, setPhase] = useState<"pack" | "burst" | "reveal" | "place" | "summary">("pack");
@@ -42,6 +33,10 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
   const [err, setErr] = useState<string | null>(null);
   const cur = queue[i];
   const lastGot = got[got.length - 1];
+  // 図鑑は入手時点で埋まる。開封で加算せず、図鑑と同じデータの実数を表示する。
+  const dex = lastGot?.isNew ? DEXES.find((x) => x.slug === lastGot.s.type.dex_id) : undefined;
+  const { data: dexEntries } = useDex(dex ? uid : null, dex?.slug ?? "");
+  const dexOwned = dexEntries?.filter((e) => e.owned).length;
   const isLast = i >= queue.length - 1;
 
   const openOne = async (s: Sticker) => {
@@ -165,16 +160,11 @@ export function OpenFlow({ queue, onClose }: { queue: Sticker[]; onClose: () => 
           <div className="grid flex-1 place-items-center py-6">
             <StickerArt name={lastGot.s.type.name} path={lastGot.s.type.image_path} className="max-h-[280px] w-[250px] drop-shadow-[0_20px_40px_rgba(0,0,0,.5)]" />
           </div>
-          {lastGot.isNew && dexBase.current?.[lastGot.s.type.dex_id] && (() => {
-            const d = dexBase.current![lastGot.s.type.dex_id];
-            const after = d.owned + got.filter((g) => g.isNew && g.s.type.dex_id === lastGot.s.type.dex_id).length;
-            const name = DEXES.find((x) => x.slug === lastGot.s.type.dex_id)?.name ?? "";
-            return (
-              <p className="mb-2 text-xs tracking-[0.08em] opacity-80">
-                {name}図鑑　{after - 1} → <b className="text-[#e9c46a]">{after}</b> / {d.total} 種
-              </p>
-            );
-          })()}
+          {dex && dexEntries && (
+            <p className="mb-2 text-xs tracking-[0.08em] opacity-80">
+              {dex.name}図鑑　<b className="text-[#e9c46a]">{dexOwned}</b> / {dexEntries.length} 種
+            </p>
+          )}
           <p className="mb-6 text-[13px] opacity-80">
             No.{String(lastGot.s.serial_no).padStart(4, "0")} ・ 魅力値 {lastGot.s.type.charm}
             {!lastGot.isNew && "・ダブりは贈ったり、飾ったりできます"}

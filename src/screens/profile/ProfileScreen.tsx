@@ -1,17 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { follow as followAction } from "@/client/mutations";
-import { fetchDex, useBookCovers, useBooks, useFollowStats, useMe, useSetting, useShowcase, useWeekGain } from "@/client/queries";
+import { fetchDex, useBookCovers, useBooks, useFollowStats, useMe, useSetting, useShowcase, useStickers, useWeekGain } from "@/client/queries";
 import { useQuery } from "@/client/store";
 import { DEXES } from "@/config/app";
 import { formatNum } from "@/domain/format";
-import type { CanvasItem, PublicProfile } from "@/domain/types";
+import type { CanvasItem, PublicProfile, Sticker } from "@/domain/types";
 import { BonusButton, Screen } from "@/shell/Screen";
 import { BonusSheet } from "@/shell/BonusSheet";
 import { Avatar, BookCover, Button, Icon, Loading, Meter, Percent, Rule, SectionHead, Spine, StickerArt, bookColor, cx, useAction, useToast } from "@/ui";
 import { ProfileMenu } from "./ProfileMenu";
+
+const OpenFlow = dynamic(() => import("../stickers/OpenFlow").then((m) => m.OpenFlow));
+const EMPTY_BOARD_PLUS = "absolute left-[116px] top-1 grid h-16 w-16 rotate-6 place-items-center rounded-[10px] border-[1.5px] border-dashed border-ink-3 text-2xl text-ink-3";
 
 /**
  * 名刺（画面案 P01・P02 自分／P03・P05 他人）。1画面目はボード（シールを貼った背景の上に、アイコン・名前・魅力値・応援力）。
@@ -57,6 +61,17 @@ function Board({
 }) {
   const me = useMe();
   const wallet = isSelf ? me.data?.wallet : null;
+  const emptyBoard = isSelf && background.length === 0;
+  const stickerOwner = emptyBoard ? profile.user_id : null;
+  const sealed = useStickers(stickerOwner, "sealed");
+  const opened = useStickers(stickerOwner, "opened");
+  const firstPack = opened.data?.length === 0 ? sealed.data?.find((s) => s.type.category === "starter") : undefined;
+  const firstActionPending = opened.loading || (opened.data?.length === 0 && sealed.loading);
+  const [opening, setOpening] = useState<Sticker[] | null>(null);
+  const firstActionLabel = firstPack ? "最初のシールを開ける" : "最初のシールを飾る";
+  const openFirstPack = () => {
+    if (firstPack) setOpening([firstPack]);
+  };
   const ref = useRef<HTMLElement>(null);
   const [w, setW] = useState(390);
   const [bonus, setBonus] = useState(false);
@@ -125,11 +140,15 @@ function Board({
         <div className="relative">
           <Avatar name={profile.display_name} url={profile.avatar_url} size={92} ring="card" />
           {/* はじめての日（画面案 H01）：まだ何も飾っていない */}
-          {isSelf && background.length === 0 && (
-            <Link href="/me/edit" aria-label="シールを飾る" className="absolute left-[116px] top-1 grid h-16 w-16 rotate-6 place-items-center rounded-[10px] border-[1.5px] border-dashed border-ink-3 text-2xl text-ink-3">
+          {emptyBoard && (firstPack || firstActionPending ? (
+            <button type="button" onClick={openFirstPack} disabled={firstActionPending} aria-label={firstActionLabel} className={EMPTY_BOARD_PLUS}>
+              +
+            </button>
+          ) : (
+            <Link href="/me/edit" aria-label="シールを飾る" className={EMPTY_BOARD_PLUS}>
               +
             </Link>
-          )}
+          ))}
         </div>
         <div className="mt-4 font-figure text-[30px] font-semibold leading-tight tracking-[0.02em]">{profile.display_name}</div>
         <div className="mt-2 flex items-center gap-3 text-[13px] text-ink-2">
@@ -178,13 +197,18 @@ function Board({
         </div>
       </div>
 
-      {isSelf && background.length === 0 && (
+      {emptyBoard && (
         <div className="absolute inset-x-0 top-[calc(30%+300px)] z-[4] flex justify-center">
-          <Button href="/me/edit" size="sm" className="h-10 px-5">
-            最初のシールを飾る
-          </Button>
+          {firstPack || firstActionPending ? (
+            <Button onClick={openFirstPack} disabled={firstActionPending} size="sm" className="h-10 px-5">
+              {firstActionPending ? "読み込み中…" : firstActionLabel}
+            </Button>
+          ) : (
+            <Button href="/me/edit" size="sm" className="h-10 px-5">{firstActionLabel}</Button>
+          )}
         </div>
       )}
+      {opening && <OpenFlow queue={opening} onClose={() => setOpening(null)} />}
       <a href="#rest" className="absolute inset-x-0 bottom-3.5 z-[4] flex flex-col items-center gap-0.5 text-[11px] text-ink-3">
         <span>シール帳と図鑑</span>
         <Icon name="down" size={18} />
